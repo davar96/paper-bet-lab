@@ -1,0 +1,36 @@
+[project]
+name = "paper-bet-lab"
+version = "0.1.0"
+description = "Unattended paper-trading lab for ATP/WTA tennis using Kalshi market data."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.27.0",
+    "tenacity>=8.5.0",
+    "pydantic>=2.8.0",
+    "PyYAML>=6.0.1",
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "scikit-learn>=1.4.0",
+    "rapidfuzz>=3.9.0",
+    "Jinja2>=3.1.0",
+    "openpyxl>=3.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+]
+
+[project.scripts]
+paperlab = "paperlab.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/paperlab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

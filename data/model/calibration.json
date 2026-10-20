@@ -1,0 +1,35 @@
+{
+  "version": "elo-v1.0",
+  "coefficient": 0.004836676158752941,
+  "intercept": -5.2845250672510124e-23,
+  "trained_at": "2026-10-20T23:48:54.541296+00:00",
+  "train": {
+    "n": 92174,
+    "matches": 46087,
+    "brier": 0.21522221066578115,
+    "log_loss": 0.6182404598704296,
+    "accuracy": 0.650009764141732,
+    "baseline_brier": 0.2214508156919514,
+    "baseline_log_loss": 0.6337475649809904,
+    "baseline_accuracy": 0.650009764141732
+  },
+  "test": {
+    "n": 29822,
+    "matches": 14911,
+    "brier": 0.21676937599127577,
+    "log_loss": 0.6213196628456841,
+    "accuracy": 0.6440211924082891,
+    "baseline_brier": 0.22188227201715396,
+    "baseline_log_loss": 0.6345151073579325,
+    "baseline_accuracy": 0.6440211924082891
+  },
+  "market_test": {
+    "n": 3956,
+    "model_brier": 0.2156480491097439,
+    "market_brier": 0.20011243495047118,
+    "model_log_loss": 0.6190101291974801,
+    "market_log_loss": 0.5832776023675645,
+    "model_accuracy": 0.6501516683518705,
+    "market_accuracy": 0.6870576339737108
+  }
+}
