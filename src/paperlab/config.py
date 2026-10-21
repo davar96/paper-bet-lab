@@ -31,6 +31,7 @@ class StrategyConfig(BaseModel):
     max_price: float = 0.90
     lookahead_hours: int = 48
     closing_window_minutes: int = 45
+    min_minutes_to_start: int = 10
 
 
 class TennisConfig(BaseModel):

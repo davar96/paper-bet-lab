@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import datetime, timezone
 
 from .config import AppContext, load_context
+from .dashboard import serve_dashboard
+from .health import cycle_health
 from .kalshi import KalshiClient, fetch_upcoming_events
 from .ledger import Ledger
 from .model import TennisModel, backtest, build_model
@@ -131,17 +134,42 @@ def cmd_status(ctx: AppContext) -> int:
     return 0
 
 
-def cmd_cycle(ctx: AppContext) -> int:
-    cmd_close(ctx)
-    cmd_settle(ctx)
-    now = datetime.now(timezone.utc)
-    if now.hour % 6 == 0:
-        args = argparse.Namespace(dry_run=False)
-        cmd_scan(ctx, args)
-    if now.hour == 23:
-        cmd_report(ctx, argparse.Namespace())
-    cmd_status(ctx)
+def cmd_health(ctx: AppContext) -> int:
+    with Ledger(ctx) as ledger:
+        payload = {
+            "health": cycle_health(ledger.last_cycle()),
+            "status": ledger.status(),
+            "last_cycle": ledger.last_cycle(),
+        }
+    print(json.dumps(payload, indent=2, default=str))
     return 0
+
+
+def cmd_dashboard(ctx: AppContext, args: argparse.Namespace) -> int:
+    serve_dashboard(ctx, host=args.host, port=args.port)
+    return 0
+
+
+def cmd_cycle(ctx: AppContext) -> int:
+    with Ledger(ctx) as ledger:
+        run_id = ledger.begin_cycle()
+    try:
+        cmd_close(ctx)
+        cmd_settle(ctx)
+        now = datetime.now(timezone.utc)
+        if now.hour % 6 == 0 and now.minute < 20:
+            args = argparse.Namespace(dry_run=False)
+            cmd_scan(ctx, args)
+        with Ledger(ctx) as ledger:
+            ledger.finish_cycle(run_id, "success", "cycle completed")
+        if now.hour == 23 and now.minute < 20:
+            cmd_report(ctx, argparse.Namespace())
+        cmd_status(ctx)
+        return 0
+    except Exception as error:  # noqa: BLE001 - recorded for the dashboard
+        with Ledger(ctx) as ledger:
+            ledger.finish_cycle(run_id, "error", str(error))
+        raise
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -168,6 +196,10 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("settle", help="Settle open bets")
     subparsers.add_parser("report", help="Regenerate HTML and Markdown reports")
     subparsers.add_parser("status", help="Print bankroll and ledger status")
+    subparsers.add_parser("health", help="Print scheduler health and last cycle")
+    dashboard = subparsers.add_parser("dashboard", help="Serve the local dashboard")
+    dashboard.add_argument("--host", default="127.0.0.1")
+    dashboard.add_argument("--port", type=int, default=8765)
     subparsers.add_parser("cycle", help="Run close/settle/scan/report for automation")
     return parser
 
@@ -193,6 +225,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_report(ctx, args)
         if args.command == "status":
             return cmd_status(ctx)
+        if args.command == "health":
+            return cmd_health(ctx)
+        if args.command == "dashboard":
+            return cmd_dashboard(ctx, args)
         if args.command == "cycle":
             return cmd_cycle(ctx)
     except Exception as error:  # noqa: BLE001 - CLI boundary

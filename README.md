@@ -104,19 +104,61 @@ for the same event, using the same fees.
 The primary verdict metric is **CLV > 0 with a 95% confidence interval
 excluding zero after 300+ settled bets**. ROI is secondary.
 
-## GitHub Actions
+## Local autopilot
 
-1. Create a GitHub repository and push this project.
-2. Commit `data/model/` and `data/paper.db` so the workflow starts with the
-   frozen model and an existing ledger.
-3. Enable Actions. The workflow runs every 30 minutes and commits updated
-   ledger/report files.
-4. The weekly model workflow rebuilds Elo ratings from the latest Sackmann
-   data. Calibration coefficients stay frozen.
+The primary scheduler is local cron. The GitHub Actions schedules are disabled;
+the workflows remain available through manual `workflow_dispatch`.
 
-Scheduled workflows can be disabled after 60 days of repository inactivity.
-The daily ledger commits normally count as activity; if the workflow is paused,
-re-enable it from the Actions tab.
+Install the cron entries:
+
+```bash
+cd ~/Dev/paper-bet-lab
+./scripts/install_local_automation.sh
+crontab -l | grep -A5 "Paper Bet Lab"
+```
+
+Entries installed:
+
+- `*/15 * * * *` — cycle: close, settle, scan at 6-hour boundaries, daily report.
+- `0 2 * * 0` — weekly Elo refresh with frozen calibration.
+- `*/5 * * * *` — dashboard watchdog.
+- `@reboot` — start the dashboard watchdog.
+
+Logs:
+
+- `data/logs/cycle.log`
+- `data/logs/model.log`
+- `data/logs/dashboard.log`
+
+The Mac must stay awake and online. On AC power it currently has `sleep 0`; on
+battery it sleeps, and the dashboard will show a stale cycle until it wakes.
+
+## Dashboard
+
+```bash
+paperlab dashboard
+# http://127.0.0.1:8765
+```
+
+The dashboard is bound to localhost only. It auto-refreshes every 60 seconds and
+shows bankroll, P&L, ROI, CLV, open bets, settled bets, model-vs-control, and
+scheduler health.
+
+Useful endpoints:
+
+```bash
+curl -s http://127.0.0.1:8765/health | python3 -m json.tool
+curl -s http://127.0.0.1:8765/api/summary | python3 -m json.tool
+```
+
+For phone access, use Tailscale or another private tunnel. Do not expose the
+dashboard to the public internet.
+
+## GitHub Actions (manual fallback)
+
+The repository still contains `paper-cycle.yml` and `weekly-model.yml`, but
+their schedules are disabled. Run them manually from the Actions tab if the
+local Mac is unavailable.
 
 ## Data sources and licenses
 

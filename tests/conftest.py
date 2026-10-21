@@ -36,6 +36,7 @@ def ctx(tmp_path: Path) -> AppContext:
             max_price=0.90,
             lookahead_hours=48,
             closing_window_minutes=45,
+            min_minutes_to_start=10,
         ),
         tennis=TennisConfig(),
         data=DataConfig(),

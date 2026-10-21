@@ -7,3 +7,9 @@ __pycache__/
 data/raw/
 data/processed/
 reports/*.tmp
+data/logs/
+data/dashboard.pid
+data/.cycle.lock/
+data/.model.lock/
+data/*.db-wal
+data/*.db-shm

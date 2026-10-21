@@ -1,0 +1,165 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper Bet Lab</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+           margin: 0; background: #f6f7f9; color: #1f2933; }
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin-top: 32px; font-size: 18px; }
+    .sub { color: #616e7c; margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .card { background: white; border: 1px solid #e4e7eb; border-radius: 10px; padding: 14px; }
+    .label { color: #7b8794; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; background: white; border: 1px solid #e4e7eb; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef1f4; font-size: 13px; }
+    th { background: #f9fafb; color: #52606d; font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .pos { color: #0b7a4b; }
+    .neg { color: #b42318; }
+    .muted { color: #7b8794; }
+    canvas { background: white; border: 1px solid #e4e7eb; border-radius: 10px; padding: 10px; }
+    code { background: #eef1f4; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Paper Bet Lab</h1>
+  <div class="sub">
+    Generated 2026-10-20 23:57 UTC · model elo-v1.0 · paper only, no real money.
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Bankroll</div><div class="value">90.73</div></div>
+    <div class="card"><div class="label">Realized P&amp;L</div><div class="value pos">+0.00</div></div>
+    <div class="card"><div class="label">ROI</div><div class="value">+0.0%</div></div>
+    <div class="card"><div class="label">CLV</div><div class="value">+0.0 pp</div></div>
+    <div class="card"><div class="label">Settled</div><div class="value">0</div></div>
+    <div class="card"><div class="label">Open</div><div class="value">9</div></div>
+    <div class="card"><div class="label">Win rate</div><div class="value">0.0%</div></div>
+    <div class="card"><div class="label">Open exposure</div><div class="value">9.00</div></div>
+  </div>
+
+  <h2>Bankroll</h2>
+  <canvas id="bankroll" height="90"></canvas>
+
+  <h2>Strategies</h2>
+  <table>
+    <thead><tr><th>Strategy</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV</th><th>Brier</th><th>Win rate</th></tr></thead>
+    <tbody>
+    
+    </tbody>
+  </table>
+
+  <h2>Open bets</h2>
+  <table>
+    <thead><tr><th>Start</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Katerina Siniakova vs Magda Linette</td>
+        <td>Magda Linette</td><td>0.340</td>
+        <td>0.452</td><td>0.337</td>
+        <td>+11.4 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Katerina Siniakova vs Magda Linette</td>
+        <td>Katerina Siniakova</td><td>0.670</td>
+        <td>0.663</td><td>0.663</td>
+        <td>+0.0 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Ann Li vs Zeynep Sonmez</td>
+        <td>Ann Li</td><td>0.650</td>
+        <td>0.693</td><td>0.637</td>
+        <td>+5.6 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Ann Li vs Zeynep Sonmez</td>
+        <td>Ann Li</td><td>0.650</td>
+        <td>0.637</td><td>0.637</td>
+        <td>+0.0 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Antonia Ruzic vs Kayla Day</td>
+        <td>Antonia Ruzic</td><td>0.520</td>
+        <td>0.657</td><td>0.515</td>
+        <td>+14.2 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Antonia Ruzic vs Kayla Day</td>
+        <td>Antonia Ruzic</td><td>0.520</td>
+        <td>0.515</td><td>0.515</td>
+        <td>+0.0 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Sinja Kraus vs Talia Gibson</td>
+        <td>Talia Gibson</td><td>0.590</td>
+        <td>0.645</td><td>0.585</td>
+        <td>+6.0 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Sinja Kraus vs Talia Gibson</td>
+        <td>Talia Gibson</td><td>0.590</td>
+        <td>0.585</td><td>0.585</td>
+        <td>+0.0 pp</td><td>1.00</td>
+      </tr>
+    
+      <tr>
+        <td>2026-10-21T05:30:00+00:00</td><td>wta</td><td>Ashlyn Krueger vs Lanlana Tararudee</td>
+        <td>Ashlyn Krueger</td><td>0.580</td>
+        <td>0.629</td><td>0.575</td>
+        <td>+5.4 pp</td><td>1.00</td>
+      </tr>
+    
+    </tbody>
+  </table>
+
+  <h2>Recent settled</h2>
+  <table>
+    <thead><tr><th>Settled</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Close</th><th>CLV</th><th>Result</th><th>P&amp;L</th></tr></thead>
+    <tbody>
+    
+      <tr><td colspan="9" class="muted">No settled bets yet.</td></tr>
+    
+    </tbody>
+  </table>
+
+  <h2>Calibration</h2>
+  <table>
+    <thead><tr><th>Model probability</th><th>Bets</th><th>Avg model</th><th>Observed</th></tr></thead>
+    <tbody>
+    
+    </tbody>
+  </table>
+
+  <p class="muted">Data: Kalshi public market data, ESPN results, Sackmann archive. This is a research experiment, not betting advice.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const labels = [];
+const values = [];
+const ctx = document.getElementById('bankroll');
+if (ctx && window.Chart && labels.length) {
+  new Chart(ctx, {
+    type: 'line',
+    data: { labels: labels, datasets: [{ label: 'Paper bankroll', data: values,
+      borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.08)', fill: true, tension: .2 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
+  });
+}
+</script>
+</body>
+</html>

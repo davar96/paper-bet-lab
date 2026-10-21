@@ -1,8 +1,6 @@
 name: paper-cycle
 
 on:
-  schedule:
-    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:

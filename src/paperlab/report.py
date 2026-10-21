@@ -11,6 +11,7 @@ import pandas as pd
 from jinja2 import Template
 
 from .config import AppContext
+from .health import cycle_health
 from .ledger import Ledger
 
 
@@ -42,6 +43,10 @@ HTML_TEMPLATE = Template(
     .muted { color: #7b8794; }
     canvas { background: white; border: 1px solid #e4e7eb; border-radius: 10px; padding: 10px; }
     code { background: #eef1f4; padding: 1px 5px; border-radius: 4px; }
+    .banner { padding: 10px 14px; border-radius: 8px; margin: 0 0 18px; font-size: 14px; border: 1px solid transparent; }
+    .banner.ok { background: #ecfdf3; border-color: #abefc6; color: #067647; }
+    .banner.warn { background: #fffaeb; border-color: #fedf89; color: #b54708; }
+    .banner.error { background: #fef3f2; border-color: #fecdca; color: #b42318; }
   </style>
 </head>
 <body>
@@ -50,6 +55,12 @@ HTML_TEMPLATE = Template(
   <div class="sub">
     Generated {{ generated_at }} · model {{ model_version }} · paper only, no real money.
   </div>
+
+  {% if health %}
+  <div class="banner {{ health.style }}">
+    <strong>{{ health.label }}</strong> — {{ health.message }}
+  </div>
+  {% endif %}
 
   <div class="grid">
     <div class="card"><div class="label">Bankroll</div><div class="value">{{ "%.2f"|format(m.bankroll) }}</div></div>
@@ -271,6 +282,7 @@ def build_report(
     ctx: AppContext,
     model_version: str,
     bankroll: float,
+    health: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str]:
     frame = pd.DataFrame(bets)
     settled = _settled_frame(bets)
@@ -314,6 +326,7 @@ def build_report(
         "calibration": _calibration(settled),
         "chart_labels": json.dumps(chart_labels),
         "chart_values": json.dumps(chart_values),
+        "health": health,
     }
     return metrics, HTML_TEMPLATE.render(**context)
 
@@ -356,13 +369,20 @@ def _markdown(metrics: dict[str, Any], by_strategy: list[dict[str, Any]]) -> str
     return "\n".join(lines)
 
 
-def write_reports(ctx: AppContext, ledger: Ledger, model_version: str) -> dict[str, Any]:
+def write_reports(
+    ctx: AppContext,
+    ledger: Ledger,
+    model_version: str,
+    health: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     bets = ledger.all_bets()
+    health = health or cycle_health(ledger.last_cycle())
     metrics, html = build_report(
         bets,
         ctx,
         model_version,
         bankroll=ledger.current_bankroll(),
+        health=health,
     )
     ctx.reports_dir.mkdir(parents=True, exist_ok=True)
     (ctx.reports_dir / "latest.html").write_text(html, encoding="utf-8")

@@ -90,3 +90,14 @@ def test_stop_below(ctx) -> None:
         ok, reason = ledger.place_pick(make_pick("EVENT2"))
         assert not ok
         assert reason == "stop_below"
+
+
+def test_cycle_run(ctx) -> None:
+    with Ledger(ctx) as ledger:
+        run_id = ledger.begin_cycle()
+        ledger.finish_cycle(run_id, "success", "ok")
+        last = ledger.last_cycle()
+        assert last is not None
+        assert last["status"] == "success"
+        assert last["message"] == "ok"
+        assert last["finished_at"]

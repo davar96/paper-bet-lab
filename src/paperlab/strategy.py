@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from .config import Config
 from .kalshi import Event, Market
@@ -80,6 +81,12 @@ def evaluate_event(
     model: TennisModel,
     config: Config,
 ) -> Pick | None:
+    if event.start_time is not None:
+        minutes = (
+            event.start_time - datetime.now(timezone.utc)
+        ).total_seconds() / 60.0
+        if minutes < config.strategy.min_minutes_to_start:
+            return None
     fair = fair_probabilities(event)
     if fair is None:
         return None
@@ -146,6 +153,12 @@ def build_control_pick(
     config: Config,
     model_version: str,
 ) -> Pick | None:
+    if event.start_time is not None:
+        minutes = (
+            event.start_time - datetime.now(timezone.utc)
+        ).total_seconds() / 60.0
+        if minutes < config.strategy.min_minutes_to_start:
+            return None
     fair = fair_probabilities(event)
     if fair is None:
         return None

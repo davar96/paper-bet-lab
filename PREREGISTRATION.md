@@ -6,6 +6,12 @@ experiment.
 Status: model built 2026-10-21 from results through 2026-10-18. First paper
 bets placed 2026-10-21.
 
+Execution note (2026-10-21): the GitHub Actions schedule missed the first
+closing/settlement window. The first 9 paper bets were archived and the ledger
+was reset to start clean under local cron. The model, strategy, thresholds,
+stake, and universe are unchanged. This is an execution fix, not a strategy
+change.
+
 ## Hypothesis
 
 A public-data Elo model cannot beat Kalshi ATP/WTA closing prices after fees
@@ -43,6 +49,7 @@ measure that honestly.
 - Require expected value after fees ≥ 3%.
 - Stake: €1 flat.
 - Max 5 new bets per day.
+- Do not place a bet less than 10 minutes before the scheduled start.
 - Max open exposure: 10% of current bankroll.
 - Stop placing new bets if bankroll < €50.
 - No parlays, no live betting, no chasing.

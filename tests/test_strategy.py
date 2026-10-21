@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from paperlab.kalshi import Event, Market
 from paperlab.model import ModelPrediction
@@ -45,7 +45,7 @@ def make_market(player: str, bid: float, ask: float) -> Market:
         open_interest=500,
         status="active",
         result="",
-        start_time=datetime.now(timezone.utc),
+        start_time=datetime.now(timezone.utc) + timedelta(minutes=60),
         rules_primary="",
         raw={},
     )
@@ -58,7 +58,7 @@ def make_event() -> Event:
         tour="atp",
         title="Alice vs Bob",
         tournament="Lyon",
-        start_time=datetime.now(timezone.utc),
+        start_time=datetime.now(timezone.utc) + timedelta(minutes=60),
         markets=(make_market("Alice", 0.50, 0.52), make_market("Bob", 0.48, 0.50)),
     )
 

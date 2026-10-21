@@ -48,6 +48,13 @@ CREATE TABLE IF NOT EXISTS bets (
 CREATE INDEX IF NOT EXISTS idx_bets_status ON bets(status);
 CREATE INDEX IF NOT EXISTS idx_bets_start ON bets(start_time);
 CREATE INDEX IF NOT EXISTS idx_bets_strategy ON bets(strategy);
+CREATE TABLE IF NOT EXISTS cycle_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL DEFAULT 'running',
+    message TEXT
+);
 """
 
 
@@ -275,6 +282,31 @@ class Ledger:
                 count += 1
         self.conn.commit()
         return count
+
+    def begin_cycle(self) -> int:
+        cursor = self.conn.execute(
+            "INSERT INTO cycle_runs (started_at, status) VALUES (?, 'running')",
+            (utc_now().isoformat(),),
+        )
+        self.conn.commit()
+        return int(cursor.lastrowid)
+
+    def finish_cycle(self, run_id: int, status: str, message: str = "") -> None:
+        self.conn.execute(
+            """
+            UPDATE cycle_runs
+            SET finished_at = ?, status = ?, message = ?
+            WHERE id = ?
+            """,
+            (utc_now().isoformat(), status, message, run_id),
+        )
+        self.conn.commit()
+
+    def last_cycle(self) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT * FROM cycle_runs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return dict(row) if row else None
 
     def all_bets(self) -> list[dict[str, Any]]:
         rows = self.conn.execute(

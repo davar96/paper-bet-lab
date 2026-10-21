@@ -16,6 +16,7 @@ strategy:
   max_price: 0.90
   lookahead_hours: 48
   closing_window_minutes: 45
+  min_minutes_to_start: 10
 
 tennis:
   tours:
