@@ -8,7 +8,7 @@
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
            margin: 0; background: #f6f7f9; color: #1f2933; }
-    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
     h1 { margin: 0 0 6px; font-size: 28px; }
     h2 { margin-top: 32px; font-size: 18px; }
     .sub { color: #616e7c; margin-bottom: 24px; }
@@ -24,28 +24,32 @@
     .neg { color: #b42318; }
     .muted { color: #7b8794; }
     canvas { background: white; border: 1px solid #e4e7eb; border-radius: 10px; padding: 10px; }
+    .placeholder { background: white; border: 1px dashed #cbd2d9; border-radius: 10px;
+                   padding: 28px 16px; text-align: center; color: #7b8794; }
     code { background: #eef1f4; padding: 1px 5px; border-radius: 4px; }
     .banner { padding: 10px 14px; border-radius: 8px; margin: 0 0 18px; font-size: 14px; border: 1px solid transparent; }
     .banner.ok { background: #ecfdf3; border-color: #abefc6; color: #067647; }
     .banner.warn { background: #fffaeb; border-color: #fedf89; color: #b54708; }
     .banner.error { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 999px; background: #eef1f4;
+           color: #52606d; font-size: 11px; margin-left: 4px; }
   </style>
 </head>
 <body>
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated 2026-10-21 08:01 UTC · model elo-v1.0 · state 2026-10-21T08:01:25.661102+00:00 · paper only, no real money.
+    Generated 2026-10-21 10:10 UTC · models elo-v1.0 · state 2026-10-21T09:53:42.091561+00:00 · paper only, no real money.
   </div>
 
   
   <div class="banner ok">
-    <strong>Cycle healthy</strong> — Last successful cycle 1 min ago.
+    <strong>Cycle healthy</strong> — Last successful cycle 10 min ago.
   </div>
   
 
   <div class="grid">
-    <div class="card"><div class="label">Bankroll</div><div class="value">91.72</div></div>
+    <div class="card"><div class="label">Paper bankroll</div><div class="value">1191.72</div></div>
     <div class="card"><div class="label">Realized P&amp;L</div><div class="value pos">+0.00</div></div>
     <div class="card"><div class="label">ROI</div><div class="value">+0.0%</div></div>
     <div class="card"><div class="label">CLV</div><div class="value">+0.0 pp</div></div>
@@ -56,75 +60,249 @@
   </div>
 
   <h2>Bankroll</h2>
-  <canvas id="bankroll" height="90"></canvas>
+  
+  <div class="placeholder">No settled bets yet — the chart appears after the first settlement.</div>
+  
 
-  <h2>Strategies</h2>
+  <h2>Sleeves</h2>
   <table>
-    <thead><tr><th>Strategy</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV</th><th>Brier</th><th>Win rate</th></tr></thead>
+    <thead><tr><th>Sleeve</th><th>Sport / league</th><th>Rule</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV</th><th>Brier</th><th>Win rate</th><th>Open</th></tr></thead>
     <tbody>
+    
+      <tr>
+        <td><strong>nba_favorite</strong></td>
+        <td>nba</td>
+        <td>favorite</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>nba_model</strong></td>
+        <td>nba</td>
+        <td>model</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>nba_underdog</strong></td>
+        <td>nba</td>
+        <td>underdog</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>soccer_favorite</strong></td>
+        <td>soccer</td>
+        <td>favorite</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>soccer_model</strong></td>
+        <td>soccer</td>
+        <td>model</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>soccer_underdog</strong></td>
+        <td>soccer</td>
+        <td>underdog</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>tennis_elo</strong></td>
+        <td>tennis / atp</td>
+        <td>model</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>4</td>
+      </tr>
+    
+      <tr>
+        <td><strong>tennis_favorite</strong></td>
+        <td>tennis / atp</td>
+        <td>favorite</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>4</td>
+      </tr>
+    
+      <tr>
+        <td><strong>tennis_underdog</strong></td>
+        <td>tennis</td>
+        <td>underdog</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>ufc_favorite</strong></td>
+        <td>ufc</td>
+        <td>favorite</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>ufc_model</strong></td>
+        <td>ufc</td>
+        <td>model</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td><strong>ufc_underdog</strong></td>
+        <td>ufc</td>
+        <td>underdog</td>
+        <td>0</td><td>0.00</td>
+        <td class="pos">+0.00</td>
+        <td>+0.0%</td>
+        <td>+0.0 pp</td>
+        <td>-</td>
+        <td>0.0%</td>
+        <td>0</td>
+      </tr>
     
     </tbody>
   </table>
 
   <h2>Open bets</h2>
   <table>
-    <thead><tr><th>Start</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th></tr></thead>
+    <thead><tr><th>Start</th><th>Sport</th><th>Match</th><th>Sleeve</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th><th>Flags</th></tr></thead>
     <tbody>
     
       <tr>
-        <td>2026-10-21T09:30:00+00:00</td><td>atp</td><td>Adrian Mannarino vs Andrey Rublev</td>
+        <td>2026-10-21T09:30:00+00:00</td><td>tennis</td><td>Adrian Mannarino vs Andrey Rublev</td>
+        <td>tennis_elo</td>
         <td>Adrian Mannarino</td><td>0.250</td>
         <td>0.430</td><td>0.240</td>
         <td>+19.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T09:30:00+00:00</td><td>atp</td><td>Adrian Mannarino vs Andrey Rublev</td>
+        <td>2026-10-21T09:30:00+00:00</td><td>tennis</td><td>Adrian Mannarino vs Andrey Rublev</td>
+        <td>tennis_favorite</td>
         <td>Andrey Rublev</td><td>0.770</td>
         <td>0.760</td><td>0.760</td>
         <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T09:30:00+00:00</td><td>atp</td><td>Facundo Diaz Acosta vs Nikoloz Basilashvili</td>
+        <td>2026-10-21T09:30:00+00:00</td><td>tennis</td><td>Facundo Diaz Acosta vs Nikoloz Basilashvili</td>
+        <td>tennis_elo</td>
         <td>Facundo Diaz Acosta</td><td>0.320</td>
         <td>0.532</td><td>0.315</td>
         <td>+21.7 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T09:30:00+00:00</td><td>atp</td><td>Facundo Diaz Acosta vs Nikoloz Basilashvili</td>
+        <td>2026-10-21T09:30:00+00:00</td><td>tennis</td><td>Facundo Diaz Acosta vs Nikoloz Basilashvili</td>
+        <td>tennis_favorite</td>
         <td>Nikoloz Basilashvili</td><td>0.690</td>
         <td>0.685</td><td>0.685</td>
         <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T12:30:00+00:00</td><td>atp</td><td>Arthur Fils vs Jaume Munar</td>
+        <td>2026-10-21T12:30:00+00:00</td><td>tennis</td><td>Arthur Fils vs Jaume Munar</td>
+        <td>tennis_elo</td>
         <td>Jaume Munar</td><td>0.210</td>
         <td>0.358</td><td>0.230</td>
         <td>+12.8 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T12:30:00+00:00</td><td>atp</td><td>Arthur Fils vs Jaume Munar</td>
+        <td>2026-10-21T12:30:00+00:00</td><td>tennis</td><td>Arthur Fils vs Jaume Munar</td>
+        <td>tennis_favorite</td>
         <td>Arthur Fils</td><td>0.750</td>
         <td>0.770</td><td>0.770</td>
         <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T14:00:00+00:00</td><td>wta</td><td>Ekaterina Alexandrova vs Marta Kostyuk</td>
+        <td>2026-10-21T14:00:00+00:00</td><td>tennis</td><td>Ekaterina Alexandrova vs Marta Kostyuk</td>
+        <td>tennis_elo</td>
         <td>Ekaterina Alexandrova</td><td>0.420</td>
         <td>0.535</td><td>0.415</td>
         <td>+12.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
       <tr>
-        <td>2026-10-21T14:00:00+00:00</td><td>wta</td><td>Ekaterina Alexandrova vs Marta Kostyuk</td>
+        <td>2026-10-21T14:00:00+00:00</td><td>tennis</td><td>Ekaterina Alexandrova vs Marta Kostyuk</td>
+        <td>tennis_favorite</td>
         <td>Marta Kostyuk</td><td>0.590</td>
         <td>0.585</td><td>0.585</td>
         <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
     
     </tbody>
@@ -132,10 +310,10 @@
 
   <h2>Recent settled</h2>
   <table>
-    <thead><tr><th>Settled</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Close</th><th>CLV</th><th>Result</th><th>P&amp;L</th></tr></thead>
+    <thead><tr><th>Settled</th><th>Sport</th><th>Match</th><th>Sleeve</th><th>Pick</th><th>Price</th><th>Close</th><th>CLV</th><th>Result</th><th>P&amp;L</th></tr></thead>
     <tbody>
     
-      <tr><td colspan="9" class="muted">No settled bets yet.</td></tr>
+      <tr><td colspan="10" class="muted">No settled bets yet.</td></tr>
     
     </tbody>
   </table>
@@ -145,24 +323,14 @@
     <thead><tr><th>Model probability</th><th>Bets</th><th>Avg model</th><th>Observed</th></tr></thead>
     <tbody>
     
+      <tr><td colspan="4" class="muted">No settled bets yet.</td></tr>
+    
     </tbody>
   </table>
 
-  <p class="muted">Data: Kalshi public market data, ESPN results, Sackmann archive. This is a research experiment, not betting advice.</p>
+  <p class="muted">Data: Kalshi public market data, ESPN schedules, Sackmann/tennis-data, football-data.co.uk, UFCStats. Research experiment, not betting advice.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-const labels = [];
-const values = [];
-const ctx = document.getElementById('bankroll');
-if (ctx && window.Chart && labels.length) {
-  new Chart(ctx, {
-    type: 'line',
-    data: { labels: labels, datasets: [{ label: 'Paper bankroll', data: values,
-      borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.08)', fill: true, tension: .2 }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
-  });
-}
-</script>
+
 </body>
 </html>
