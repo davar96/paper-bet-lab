@@ -21,5 +21,6 @@
     "baseline_brier": 0.21692550445946548,
     "baseline_log_loss": 0.624639531688095,
     "baseline_accuracy": 0.6522010615048393
-  }
+  },
+  "state_refreshed_at": "2026-10-21T10:23:34.080201+00:00"
 }
