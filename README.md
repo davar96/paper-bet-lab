@@ -133,6 +133,17 @@ Logs:
 The Mac must stay awake and online. On AC power it currently has `sleep 0`; on
 battery it sleeps, and the dashboard will show a stale cycle until it wakes.
 
+Local cron pushes use a repository-scoped SSH deploy key at
+`~/.ssh/paperbetlab_deploy`, and this clone has `core.sshCommand` set to use it.
+This avoids macOS keychain access problems under cron. If the key is ever
+removed, generate a new key and add it with:
+
+```bash
+gh repo deploy-key add ~/.ssh/paperbetlab_deploy.pub \
+  --title "paper-bet-lab local cron" --allow-write \
+  --repo user/paper-bet-lab
+```
+
 ## Dashboard
 
 ```bash
