@@ -1,11 +1,11 @@
 # Paper Bet Lab
 
-- Bankroll: 90.73
+- Bankroll: 91.72
 - Realized P&L: +0.00
 - ROI: +0.0%
 - CLV: +0.0 pp
 - Settled: 0
-- Open: 9
+- Open: 8
 - Win rate: 0.0%
 - Brier: n/a
 
