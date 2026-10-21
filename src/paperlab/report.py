@@ -53,7 +53,7 @@ HTML_TEMPLATE = Template(
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated {{ generated_at }} · model {{ model_version }} · paper only, no real money.
+    Generated {{ generated_at }} · model {{ model_version }} · state {{ model_state_at or "unknown" }} · paper only, no real money.
   </div>
 
   {% if health %}
@@ -309,6 +309,15 @@ def build_report(
         ]
         chart_values = [round(float(value), 2) for value in bankroll_curve]
 
+    model_state_at = None
+    try:
+        state_payload = json.loads(
+            (ctx.model_dir / "elo_state.json").read_text(encoding="utf-8")
+        )
+        model_state_at = state_payload.get("generated_at")
+    except (OSError, ValueError):
+        model_state_at = None
+
     metrics = {
         **all_metrics,
         "bankroll": round(bankroll, 2),
@@ -319,6 +328,7 @@ def build_report(
     context = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "model_version": model_version,
+        "model_state_at": model_state_at,
         "m": metrics,
         "by_strategy": _by_strategy(settled, ctx),
         "open_bets": open_bets,
