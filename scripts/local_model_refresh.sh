@@ -5,6 +5,7 @@ REPO="/Users/user/Dev/paper-bet-lab"
 export HOME="/Users/user"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export LANG="en_US.UTF-8"
+export GIT_SSH_COMMAND="/usr/bin/ssh -i $HOME/.ssh/paperbetlab_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
 cd "$REPO" || exit 1
 mkdir -p data/logs
