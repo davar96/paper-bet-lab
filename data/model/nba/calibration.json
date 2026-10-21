@@ -1,0 +1,25 @@
+{
+  "version": "nba-elo-v1.0",
+  "coefficient": 0.004765265193427056,
+  "intercept": -0.15596217845661423,
+  "home_advantage": 100.0,
+  "trained_at": "2026-10-21T09:38:29.013327+00:00",
+  "train": {
+    "n": 9999,
+    "brier": 0.21837739924378258,
+    "log_loss": 0.6262685874365173,
+    "accuracy": 0.6494649464946495,
+    "baseline_brier": 0.2214112903678178,
+    "baseline_log_loss": 0.6342995930776956,
+    "baseline_accuracy": 0.6451645164516452
+  },
+  "test": {
+    "n": 3203,
+    "brier": 0.2118581750284933,
+    "log_loss": 0.6112559933301772,
+    "accuracy": 0.6625039025913206,
+    "baseline_brier": 0.21692550445946548,
+    "baseline_log_loss": 0.624639531688095,
+    "baseline_accuracy": 0.6522010615048393
+  }
+}
