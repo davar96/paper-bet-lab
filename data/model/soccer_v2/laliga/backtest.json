@@ -1,20 +1,20 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "laliga",
-  "trained_at": "2026-10-24T23:49:19.690556+00:00",
+  "trained_at": "2026-10-25T00:02:28.413153+00:00",
   "live_train_rows": 4269,
   "backtest": {
     "n": 1002,
-    "model_log_loss": 1.0326613130356435,
-    "model_brier": 0.6196999322711894,
+    "model_log_loss": 0.9976663105926908,
+    "model_brier": 0.5944531980915769,
     "market_n": 1002,
     "market_log_loss": 0.9552864343093116,
     "market_brier": 0.5657746312677507,
-    "picks": 704,
-    "picks_staked": 704.0,
-    "picks_pnl": -83.7243157889415,
-    "picks_roi": -0.11892658492747371,
-    "picks_clv": -0.012466236803692793,
-    "picks_wins": 149
+    "picks": 587,
+    "picks_staked": 587.0,
+    "picks_pnl": 147.0814838226133,
+    "picks_roi": 0.2505647083860533,
+    "picks_clv": -0.012971367548496898,
+    "picks_wins": 160
   }
 }

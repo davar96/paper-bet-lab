@@ -1,20 +1,20 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "bundesliga",
-  "trained_at": "2026-10-24T23:49:24.681889+00:00",
+  "trained_at": "2026-10-25T00:02:33.340980+00:00",
   "live_train_rows": 3420,
   "backtest": {
     "n": 723,
-    "model_log_loss": 1.0403181578958405,
-    "model_brier": 0.6248176234926239,
+    "model_log_loss": 1.0157244613905074,
+    "model_brier": 0.6069670194415958,
     "market_n": 723,
     "market_log_loss": 0.9727510469573111,
     "market_brier": 0.5780228591944337,
-    "picks": 453,
-    "picks_staked": 453.0,
-    "picks_pnl": -84.48168772973239,
-    "picks_roi": -0.186493791897864,
-    "picks_clv": -0.00980647357240513,
-    "picks_wins": 92
+    "picks": 382,
+    "picks_staked": 382.0,
+    "picks_pnl": 59.04226537724175,
+    "picks_roi": 0.1545609041289051,
+    "picks_clv": -0.012958677377190652,
+    "picks_wins": 99
   }
 }

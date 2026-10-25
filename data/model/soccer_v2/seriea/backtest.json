@@ -1,20 +1,20 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "seriea",
-  "trained_at": "2026-10-24T23:49:30.948483+00:00",
+  "trained_at": "2026-10-25T00:02:39.548588+00:00",
   "live_train_rows": 4250,
   "backtest": {
     "n": 911,
-    "model_log_loss": 1.0489239723631358,
-    "model_brier": 0.6312309171166148,
+    "model_log_loss": 1.0131436030391388,
+    "model_brier": 0.606372579977074,
     "market_n": 911,
     "market_log_loss": 0.9722437172200088,
     "market_brier": 0.5799022284307668,
-    "picks": 718,
-    "picks_staked": 718.0,
-    "picks_pnl": -60.09608447153594,
-    "picks_roi": -0.08369928199378264,
-    "picks_clv": -0.0107735623455143,
-    "picks_wins": 155
+    "picks": 619,
+    "picks_staked": 619.0,
+    "picks_pnl": -5.513404053349008,
+    "picks_roi": -0.008906953236428124,
+    "picks_clv": -0.010898098340548928,
+    "picks_wins": 139
   }
 }
