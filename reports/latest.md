@@ -1,30 +1,30 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1358.36
-- Realized P&L: +13.47
-- ROI: +6.8%
-- CLV: +0.1 pp (n=118)
-- Settled: 199
-- Open: 53
-- Win rate: 44.9%
-- Brier: 0.226
+- Paper bankroll: 1385.28
+- Realized P&L: -8.50
+- ROI: -3.4%
+- CLV: +0.2 pp (n=143)
+- Settled: 251
+- Open: 6
+- Win rate: 41.7%
+- Brier: 0.218
 
 ## Sleeves
 
 | Sleeve | Sport | League | Rule | Settled | Open | Staked | P&L | ROI | CLV (n) | Brier |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| nba_favorite | nba | nba | favorite | 20 | 5 | 20.00 | +1.82 | +9.1% | +3.2 pp (20) | 0.200 |
-| nba_model | nba | nba | model | 19 | 6 | 19.00 | -6.11 | -32.2% | +5.9 pp (19) | 0.226 |
-| nba_underdog | nba | nba | underdog | 20 | 5 | 20.00 | -6.64 | -33.2% | -4.3 pp (20) | 0.200 |
-| soccer_favorite | soccer | multiple | favorite | 19 | 6 | 19.00 | -5.04 | -26.5% | +0.0 pp (0) | 0.264 |
-| soccer_model | soccer | multiple | model | 16 | 6 | 16.00 | +3.25 | +20.3% | +0.0 pp (0) | 0.182 |
-| soccer_underdog | soccer | multiple | underdog | 19 | 5 | 19.00 | +7.59 | +39.9% | +0.0 pp (0) | 0.233 |
-| soccer_v2_model | soccer | multiple | model | 0 | 5 | 0.00 | +0.00 | +0.0% | +0.0 pp (0) | n/a |
-| tennis_elo | tennis | multiple | model | 20 | 3 | 20.00 | +14.63 | +73.1% | -1.8 pp (19) | 0.267 |
-| tennis_favorite | tennis | multiple | favorite | 20 | 5 | 20.00 | -1.52 | -7.6% | -1.6 pp (20) | 0.248 |
-| tennis_underdog | tennis | multiple | underdog | 20 | 5 | 20.00 | +5.22 | +26.1% | -0.4 pp (20) | 0.225 |
-| tennis_v2_model | tennis | multiple | model | 0 | 2 | 0.00 | +0.00 | +0.0% | +0.0 pp (0) | n/a |
+| nba_favorite | nba | nba | favorite | 25 | 0 | 25.00 | +0.35 | +1.4% | +0.1 pp (25) | 0.186 |
+| nba_model | nba | nba | model | 25 | 0 | 25.00 | -8.62 | -34.5% | +2.9 pp (25) | 0.216 |
+| nba_underdog | nba | nba | underdog | 25 | 0 | 25.00 | -7.80 | -31.2% | -1.3 pp (25) | 0.186 |
+| soccer_favorite | soccer | multiple | favorite | 25 | 0 | 25.00 | -9.34 | -37.4% | -0.5 pp (1) | 0.271 |
+| soccer_model | soccer | multiple | model | 22 | 0 | 22.00 | +0.54 | +2.5% | +0.0 pp (0) | 0.177 |
+| soccer_underdog | soccer | multiple | underdog | 24 | 0 | 24.00 | +11.88 | +49.5% | +77.0 pp (1) | 0.245 |
+| soccer_v2_model | soccer | multiple | model | 5 | 0 | 5.00 | -5.27 | -105.3% | +0.0 pp (0) | 0.111 |
+| tennis_elo | tennis | multiple | model | 23 | 2 | 23.00 | +11.48 | +49.9% | -1.8 pp (20) | 0.263 |
+| tennis_favorite | tennis | multiple | favorite | 24 | 1 | 24.00 | -0.86 | -3.6% | -1.8 pp (23) | 0.237 |
+| tennis_underdog | tennis | multiple | underdog | 23 | 2 | 23.00 | +2.08 | +9.1% | +0.1 pp (22) | 0.213 |
+| tennis_v2_model | tennis | multiple | model | 4 | 1 | 4.00 | -3.21 | -80.2% | -12.5 pp (1) | 0.239 |
 | ufc_favorite | ufc | ufc | favorite | 10 | 0 | 10.00 | +4.78 | +47.8% | +0.0 pp (0) | 0.217 |
 | ufc_model | ufc | ufc | model | 6 | 0 | 6.00 | +0.37 | +6.2% | +0.0 pp (0) | 0.199 |
 | ufc_underdog | ufc | ufc | underdog | 10 | 0 | 10.00 | -4.88 | -48.8% | +0.0 pp (0) | 0.217 |
