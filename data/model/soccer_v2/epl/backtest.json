@@ -1,0 +1,20 @@
+{
+  "version": "soccer-dc-v2.0",
+  "league": "epl",
+  "trained_at": "2026-10-24T23:49:11.597168+00:00",
+  "live_train_rows": 4250,
+  "backtest": {
+    "n": 962,
+    "model_log_loss": 1.0528010616741634,
+    "model_brier": 0.6337688045235441,
+    "market_n": 962,
+    "market_log_loss": 0.9713189633089151,
+    "market_brier": 0.5780724749537495,
+    "picks": 711,
+    "picks_staked": 711.0,
+    "picks_pnl": -38.65532467214226,
+    "picks_roi": -0.05436754524914523,
+    "picks_clv": -0.011963186116139285,
+    "picks_wins": 165
+  }
+}
