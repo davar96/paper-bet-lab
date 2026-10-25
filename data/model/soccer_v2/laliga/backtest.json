@@ -1,7 +1,7 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "laliga",
-  "trained_at": "2026-10-25T00:02:28.413153+00:00",
+  "trained_at": "2026-10-25T05:08:13.020532+00:00",
   "live_train_rows": 4269,
   "backtest": {
     "n": 1002,

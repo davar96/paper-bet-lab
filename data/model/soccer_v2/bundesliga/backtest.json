@@ -1,7 +1,7 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "bundesliga",
-  "trained_at": "2026-10-25T00:02:33.340980+00:00",
+  "trained_at": "2026-10-25T05:08:22.124538+00:00",
   "live_train_rows": 3420,
   "backtest": {
     "n": 723,
