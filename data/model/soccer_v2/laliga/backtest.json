@@ -1,12 +1,12 @@
 {
   "version": "soccer-dc-v2.0",
   "league": "laliga",
-  "trained_at": "2026-10-25T05:08:13.020532+00:00",
+  "trained_at": "2026-10-26T05:08:18.482456+00:00",
   "live_train_rows": 4269,
   "backtest": {
     "n": 1002,
-    "model_log_loss": 0.9976663105926908,
-    "model_brier": 0.5944531980915769,
+    "model_log_loss": 0.9976631098648016,
+    "model_brier": 0.5944508308006433,
     "market_n": 1002,
     "market_log_loss": 0.9552864343093116,
     "market_brier": 0.5657746312677507,
