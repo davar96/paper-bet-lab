@@ -1,14 +1,14 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1356.53
-- Realized P&L: -12.23
-- ROI: -4.4%
-- CLV: -0.2 pp (n=281)
-- Settled: 281
-- Open: 30
-- Win rate: 41.5%
-- Brier: 0.216
+- Paper bankroll: 1358.46
+- Realized P&L: -14.51
+- ROI: -5.1%
+- CLV: -0.2 pp (n=285)
+- Settled: 285
+- Open: 26
+- Win rate: 41.3%
+- Brier: 0.214
 
 ## Sleeves
 
@@ -17,10 +17,10 @@
 | nba_favorite | nba | nba | favorite | 30 | 0 | 30.00 | +0.62 | +2.1% | -1.0 pp (30) | 0.185 |
 | nba_model | nba | nba | model | 30 | 0 | 30.00 | -8.89 | -29.6% | +3.1 pp (30) | 0.219 |
 | nba_underdog | nba | nba | underdog | 30 | 0 | 30.00 | -8.07 | -26.9% | -0.5 pp (30) | 0.185 |
-| soccer_favorite | soccer | multiple | favorite | 26 | 4 | 26.00 | -10.37 | -39.9% | -10.9 pp (26) | 0.276 |
-| soccer_model | soccer | multiple | model | 22 | 4 | 22.00 | +0.54 | +2.5% | -0.5 pp (22) | 0.177 |
-| soccer_underdog | soccer | multiple | underdog | 25 | 4 | 25.00 | +10.82 | +43.3% | +8.9 pp (25) | 0.236 |
-| soccer_v2_model | soccer | multiple | model | 5 | 5 | 5.00 | -5.27 | -105.3% | -0.9 pp (5) | 0.111 |
+| soccer_favorite | soccer | multiple | favorite | 27 | 3 | 27.00 | -9.48 | -35.1% | -9.3 pp (27) | 0.274 |
+| soccer_model | soccer | multiple | model | 23 | 3 | 23.00 | -0.52 | -2.3% | -0.6 pp (23) | 0.172 |
+| soccer_underdog | soccer | multiple | underdog | 26 | 3 | 26.00 | +9.77 | +37.6% | +7.8 pp (26) | 0.229 |
+| soccer_v2_model | soccer | multiple | model | 6 | 4 | 6.00 | -6.32 | -105.3% | -4.2 pp (6) | 0.106 |
 | tennis_elo | tennis | multiple | model | 27 | 3 | 27.00 | +12.22 | +45.2% | +1.5 pp (27) | 0.260 |
 | tennis_favorite | tennis | multiple | favorite | 27 | 3 | 27.00 | -1.59 | -5.9% | -2.0 pp (27) | 0.227 |
 | tennis_underdog | tennis | multiple | underdog | 27 | 3 | 27.00 | +0.65 | +2.4% | +0.4 pp (27) | 0.202 |
