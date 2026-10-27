@@ -54,7 +54,8 @@ def cmd_build_models(ctx: AppContext, args: argparse.Namespace) -> int:
     freeze = bool(getattr(args, "freeze_calibration", False))
     if sport in {"all", "tennis"}:
         build_model(ctx, force_download=force, freeze_calibration=freeze)
-        build_tennis_v2_model(ctx, force=force, freeze_calibration=freeze)
+        # tennis_v2 is retired (see PREREGISTRATION.md, 2026-10-28); restore
+        # build_tennis_v2_model(...) here and the extra_sleeves entry to re-enable.
     if sport in {"all", "nba"}:
         build_nba_model(ctx, force=force, freeze_calibration=freeze)
     if sport in {"all", "soccer"}:
@@ -63,7 +64,8 @@ def cmd_build_models(ctx: AppContext, args: argparse.Namespace) -> int:
             build_ucl_model(ctx, force=force, freeze_calibration=freeze)
         except Exception as error:  # noqa: BLE001 - UCL data is optional
             print(f"skip UCL model: {error}")
-        build_soccer_v2_model(ctx, force=force, freeze_calibration=freeze)
+        # soccer_v2 is retired (see PREREGISTRATION.md, 2026-10-28); restore
+        # build_soccer_v2_model(...) here and the extra_sleeves entry to re-enable.
     if sport in {"all", "ufc"}:
         build_ufc_model(ctx, force=force, freeze_calibration=freeze)
     return 0

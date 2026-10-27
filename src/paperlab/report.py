@@ -77,6 +77,8 @@ HTML_TEMPLATE = Template(
     <div class="card"><div class="label">Realized P&amp;L</div><div class="value {{ 'pos' if m.realized_pnl >= 0 else 'neg' }}">{{ "%+.2f"|format(m.realized_pnl) }}</div></div>
     <div class="card"><div class="label">ROI</div><div class="value">{{ "%+.1f"|format(m.roi * 100) }}%</div></div>
     <div class="card"><div class="label">CLV (n)</div><div class="value">{{ "%+.1f"|format(m.avg_clv * 100) }} pp <span class="tag">{{ m.clv_n }}</span></div></div>
+    <div class="card"><div class="label">Net edge</div><div class="value {{ 'pos' if m.avg_net_edge >= 0 else 'neg' }}">{{ "%+.1f"|format(m.avg_net_edge * 100) }}% <span class="tag">{{ m.net_edge_n }}</span></div></div>
+    <div class="card"><div class="label">Live net edge</div><div class="value {{ 'pos' if m.live_avg_net_edge >= 0 else 'neg' }}">{{ "%+.1f"|format(m.live_avg_net_edge * 100) }}% <span class="tag">{{ m.live_net_edge_n }}</span></div></div>
     <div class="card"><div class="label">Settled</div><div class="value">{{ m.settled }}</div></div>
     <div class="card"><div class="label">Open</div><div class="value">{{ m.open_bets }}</div></div>
     <div class="card"><div class="label">Win rate</div><div class="value">{{ "%.1f"|format(m.win_rate * 100) }}%</div></div>
@@ -92,7 +94,7 @@ HTML_TEMPLATE = Template(
 
   <h2>Sleeves</h2>
   <table>
-    <thead><tr><th>Sleeve</th><th>Sport / league</th><th>Rule</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV (n)</th><th>Brier</th><th>Win rate</th><th>Open</th></tr></thead>
+    <thead><tr><th>Sleeve</th><th>Sport / league</th><th>Rule</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV (n)</th><th>Net edge (n)</th><th>Brier</th><th>Win rate</th><th>Open</th></tr></thead>
     <tbody>
     {% for row in by_sleeve %}
       <tr>
@@ -103,16 +105,17 @@ HTML_TEMPLATE = Template(
         <td class="{{ 'pos' if row.profit >= 0 else 'neg' }}">{{ "%+.2f"|format(row.profit) }}</td>
         <td>{{ "%+.1f"|format(row.roi * 100) }}%</td>
         <td>{{ "%+.1f"|format(row.avg_clv * 100) }} pp <span class="tag">{{ row.clv_n }}</span></td>
+        <td class="{{ 'pos' if row.avg_net_edge >= 0 else 'neg' }}">{{ "%+.1f"|format(row.avg_net_edge * 100) }}% <span class="tag">{{ row.net_edge_n }}</span></td>
         <td>{{ "%.3f"|format(row.brier) if row.brier is not none else "-" }}</td>
         <td>{{ "%.1f"|format(row.win_rate * 100) }}%</td>
         <td>{{ row.open_bets }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="11" class="muted">No sleeves yet.</td></tr>
+      <tr><td colspan="12" class="muted">No sleeves yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="muted">CLV n counts valid closing prices. Missing or invalid closes are excluded; soccer and UFC coverage is currently incomplete.</p>
+  <p class="muted">CLV n counts valid closing prices. Net edge is CLV / entry price minus the entry fee — an ROI-equivalent that accounts for leverage on cheap contracts. Fees use Kalshi's un-rounded 0.07 x (1 - price) formula.</p>
 
   <h2>Open bets</h2>
   <table>
@@ -216,6 +219,29 @@ def _settled_frame(bets: list[dict[str, Any]]) -> pd.DataFrame:
     return frame[frame["status"] == "settled"].copy()
 
 
+def _net_edge_series(frame: pd.DataFrame) -> pd.Series:
+    """Fee-adjusted edge per bet: CLV/entry - fee fraction.
+
+    A price-point edge is levered on cheap contracts: a 3pp edge at a 30c
+    entry is ~10% of stake, not 3%. This converts CLV into an ROI-equivalent
+    net of the entry fee so decisions do not lean on raw CLV.
+    """
+    columns = {"clv", "entry_price", "entry_fee", "stake"}
+    if frame.empty or not columns.issubset(frame.columns):
+        return pd.Series(dtype=float)
+    usable = frame[list(columns)].copy()
+    usable = usable.dropna(subset=["clv", "entry_price"])
+    usable = usable[usable["entry_price"] > 0]
+    if usable.empty:
+        return pd.Series(dtype=float)
+    stake = usable["stake"].replace(0, np.nan)
+    fee_fraction = (usable["entry_fee"] / stake).fillna(0.0)
+    return (
+        usable["clv"].astype(float) / usable["entry_price"].astype(float)
+        - fee_fraction.astype(float)
+    )
+
+
 def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
     if frame.empty:
         return {
@@ -234,6 +260,8 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
             "clv_n": 0,
             "clv_coverage": 0.0,
             "clv_positive_pct": 0.0,
+            "avg_net_edge": 0.0,
+            "net_edge_n": 0,
             "brier": None,
             "log_loss": None,
             "max_drawdown": 0.0,
@@ -247,6 +275,7 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
     payout = float(frame["payout"].fillna(0).sum())
     profit = float(frame["profit"].fillna(0).sum())
     clv = frame["clv"].dropna().astype(float) if "clv" in frame else pd.Series(dtype=float)
+    net_edge = _net_edge_series(frame)
     if not decided.empty:
         decided_probs = decided["model_prob"].astype(float).clip(0.001, 0.999)
         outcomes = (decided["result"] == "yes").astype(float)
@@ -280,6 +309,8 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
         "clv_n": int(len(clv)),
         "clv_coverage": float(len(clv) / len(frame)) if len(frame) else 0.0,
         "clv_positive_pct": float((clv > 0).mean()) if len(clv) else 0.0,
+        "avg_net_edge": float(net_edge.mean()) if len(net_edge) else 0.0,
+        "net_edge_n": int(len(net_edge)),
         "brier": brier,
         "log_loss": log_loss_value,
         "max_drawdown": round(drawdown, 2),
@@ -393,6 +424,13 @@ def build_report(
     frame = pd.DataFrame(bets)
     settled = _settled_frame(bets)
     all_metrics = _metrics_for(settled, ctx)
+    retired = {
+        row["sleeve"] for row in (sleeve_rows or []) if row.get("retired")
+    }
+    if retired and not settled.empty and "sleeve" in settled.columns:
+        live_metrics = _metrics_for(settled[~settled["sleeve"].isin(retired)], ctx)
+    else:
+        live_metrics = all_metrics
     if frame.empty:
         open_frame = frame
         open_bets: list[dict[str, Any]] = []
@@ -437,6 +475,11 @@ def build_report(
         "open_exposure": round(
             float(open_frame["stake"].sum()) if not open_frame.empty else 0.0, 2
         ),
+        "live_roi": live_metrics["roi"],
+        "live_avg_clv": live_metrics["avg_clv"],
+        "live_clv_n": live_metrics["clv_n"],
+        "live_avg_net_edge": live_metrics["avg_net_edge"],
+        "live_net_edge_n": live_metrics["net_edge_n"],
     }
     context = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -467,6 +510,9 @@ def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
         f"- Realized P&L: {metrics['profit']:+.2f}",
         f"- ROI: {metrics['roi'] * 100:+.1f}%",
         f"- CLV: {metrics['avg_clv'] * 100:+.1f} pp (n={metrics['clv_n']})",
+        f"- Net edge: {metrics['avg_net_edge'] * 100:+.1f}% (n={metrics['net_edge_n']})",
+        f"- Live CLV: {metrics['live_avg_clv'] * 100:+.1f} pp (n={metrics['live_clv_n']})",
+        f"- Live net edge: {metrics['live_avg_net_edge'] * 100:+.1f}% (n={metrics['live_net_edge_n']})",
         f"- Settled: {metrics['settled']}",
         f"- Open: {metrics['open_bets']}",
         f"- Win rate: {metrics['win_rate'] * 100:.1f}%",
@@ -474,8 +520,8 @@ def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
         "",
         "## Sleeves",
         "",
-        "| Sleeve | Sport | League | Rule | Settled | Open | Staked | P&L | ROI | CLV (n) | Brier |",
-        "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Sleeve | Sport | League | Rule | Settled | Open | Staked | P&L | ROI | CLV (n) | Net edge (n) | Brier |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in by_sleeve:
         brier = f"{row['brier']:.3f}" if row["brier"] is not None else "n/a"
@@ -483,7 +529,8 @@ def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
         lines.append(
             f"| {label} | {row['sport']} | {row['league']} | {row['rule']} | "
             f"{row['n']} | {row['open_bets']} | {row['staked']:.2f} | {row['profit']:+.2f} | "
-            f"{row['roi'] * 100:+.1f}% | {row['avg_clv'] * 100:+.1f} pp ({row['clv_n']}) | {brier} |"
+            f"{row['roi'] * 100:+.1f}% | {row['avg_clv'] * 100:+.1f} pp ({row['clv_n']}) | "
+            f"{row['avg_net_edge'] * 100:+.1f}% ({row['net_edge_n']}) | {brier} |"
         )
     lines.extend(
         [

@@ -295,3 +295,44 @@ re-enable by config.
 
 No model, threshold, stake, or universe changes. No new sports. Decisions remain
 CLV-first; ROI is not used for decisions.
+
+## Decision metric: net edge (2026-10-28)
+
+Raw CLV is not the decision gate. A price-point edge is levered on cheap
+contracts: at a 30c entry, €1 buys ~3.3 contracts, so a 3 pp edge is ~10% of
+stake, not 3%. The decision metric is therefore the ROI-equivalent net edge:
+
+    net_edge = CLV / entry_price - fee_fraction
+
+where `fee_fraction = entry_fee / stake` and the lab fee is Kalshi's un-rounded
+formula `0.07 x (1 - price)`. (Real per-order fees round up, so €1-order costs
+run slightly higher: ~5.3% vs 4.8% on underdog.)
+
+This is a reporting/measurement change only. No model, threshold, stake, or
+universe change.
+
+### Current reading (live sleeves)
+
+| group | n | CLV | net edge | CI95 | realized ROI |
+|---|---:|---:|---:|---|---:|
+| model | 98 | +2.96 pp | +5.9% | [-8.8, +20.6] | +10.3% |
+| underdog | 108 | +3.06 pp | +10.2% | [-8.5, +29.0] | -0.5% |
+| pooled model+underdog | 206 | - | +8.2% | [-3.8, +20.1] | +4.7% |
+| soccer_favorite (control) | 30 | -7.18 pp | -14.0% | [-29.7, +1.6] | -24.0% |
+
+### Gates
+
+- **Primary:** pooled model+underdog net-edge CI95 lower bound > 0. Needs
+  ~440 pooled observations (currently 206) -> ~8-10 days at current rate.
+- **Control:** `soccer_favorite` net-edge CI95 upper bound < 0. Needs ~40
+  observations -> ~2-3 days.
+- **Rule:** no retirement or expansion decision before a gate is hit. The pooled
+  test is primary; per-sport results are exploratory only.
+- **Caveat recorded up front:** the timelines assume the point estimate holds.
+  If it decays toward zero the gate is never met, and that is itself the answer.
+
+### Retired v2 model builds
+
+The daily model refresh no longer trains `soccer_v2` or `tennis_v2`. The model
+functions, registry dispatch, and `extra_sleeves` wiring remain, so re-enabling
+is one config entry plus restoring the two build calls in `cmd_build_models`.
