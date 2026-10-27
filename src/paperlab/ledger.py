@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
 from .config import AppContext
-from .kalshi import Market
-from .strategy import Pick
+from .kalshi import Event, Market
+from .strategy import Pick, fair_probabilities, sleeve_for
 
 
 SCHEMA = """
@@ -43,7 +42,16 @@ CREATE TABLE IF NOT EXISTS bets (
     settled_at TEXT,
     model_version TEXT,
     raw_json TEXT,
-    UNIQUE(strategy, event_ticker)
+    sport TEXT,
+    league TEXT,
+    sleeve TEXT,
+    rule TEXT,
+    outcome TEXT,
+    home_team TEXT,
+    away_team TEXT,
+    flags TEXT,
+    settlement_value REAL,
+    UNIQUE(sleeve, event_ticker)
 );
 CREATE INDEX IF NOT EXISTS idx_bets_status ON bets(status);
 CREATE INDEX IF NOT EXISTS idx_bets_start ON bets(start_time);
@@ -56,6 +64,18 @@ CREATE TABLE IF NOT EXISTS cycle_runs (
     message TEXT
 );
 """
+
+MIGRATION_COLUMNS = {
+    "sport": "TEXT",
+    "league": "TEXT",
+    "sleeve": "TEXT",
+    "rule": "TEXT",
+    "outcome": "TEXT",
+    "home_team": "TEXT",
+    "away_team": "TEXT",
+    "flags": "TEXT",
+    "settlement_value": "REAL",
+}
 
 
 def utc_now() -> datetime:
@@ -78,6 +98,15 @@ def _parse_iso(value: str | None) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+def _legacy_sleeve(strategy: str | None, sport: str | None = None) -> str:
+    sport = sport or "tennis"
+    if strategy == "model":
+        return "tennis_elo" if sport == "tennis" else f"{sport}_model"
+    if strategy == "control":
+        return f"{sport}_favorite"
+    return strategy or "tennis_elo"
+
+
 class Ledger:
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
@@ -86,7 +115,82 @@ class Ledger:
         self.conn = sqlite3.connect(self.path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        self._migrate()
         self.conn.commit()
+
+    def _migrate(self) -> None:
+        columns = {
+            str(row["name"])
+            for row in self.conn.execute("PRAGMA table_info(bets)").fetchall()
+        }
+        for name, column_type in MIGRATION_COLUMNS.items():
+            if name not in columns:
+                self.conn.execute(f"ALTER TABLE bets ADD COLUMN {name} {column_type}")
+        self.conn.execute(
+            """
+            UPDATE bets
+            SET sport = COALESCE(sport, 'tennis'),
+                league = COALESCE(league, tour),
+                rule = COALESCE(
+                    rule,
+                    CASE strategy
+                        WHEN 'model' THEN 'model'
+                        WHEN 'control' THEN 'favorite'
+                        ELSE strategy
+                    END
+                ),
+                sleeve = COALESCE(
+                    sleeve,
+                    CASE strategy
+                        WHEN 'model' THEN 'tennis_elo'
+                        WHEN 'control' THEN 'tennis_favorite'
+                        ELSE strategy
+                    END
+                ),
+                outcome = COALESCE(outcome, player)
+            WHERE sleeve IS NULL OR sport IS NULL
+            """
+        )
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_bets_sleeve ON bets(sleeve)"
+        )
+        self.conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_bets_sleeve_event "
+            "ON bets(sleeve, event_ticker)"
+        )
+        # Tolerate databases created before the prediction table was introduced.
+        self.conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS predictions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sport TEXT,
+                league TEXT,
+                event_ticker TEXT NOT NULL,
+                market_ticker TEXT NOT NULL,
+                title TEXT,
+                outcome TEXT,
+                start_time TEXT,
+                model_version TEXT NOT NULL,
+                sleeve TEXT NOT NULL,
+                model_prob REAL,
+                fair_prob REAL,
+                edge REAL,
+                entry_price REAL,
+                closing_price REAL,
+                clv REAL,
+                result TEXT,
+                settlement_value REAL,
+                status TEXT NOT NULL DEFAULT 'open',
+                flags TEXT,
+                created_at TEXT NOT NULL,
+                closing_at TEXT,
+                settled_at TEXT,
+                UNIQUE(model_version, event_ticker, outcome)
+            );
+            CREATE INDEX IF NOT EXISTS idx_predictions_status ON predictions(status);
+            CREATE INDEX IF NOT EXISTS idx_predictions_market ON predictions(market_ticker);
+            """
+        )
 
     def close(self) -> None:
         self.conn.close()
@@ -97,57 +201,294 @@ class Ledger:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def current_bankroll(self) -> float:
-        starting = self.ctx.config.bankroll.starting
-        spent = self.conn.execute(
-            "SELECT COALESCE(SUM(stake + entry_fee), 0) FROM bets"
-        ).fetchone()[0]
-        returned = self.conn.execute(
-            "SELECT COALESCE(SUM(payout), 0) FROM bets WHERE status = 'settled'"
-        ).fetchone()[0]
-        return float(starting - spent + returned)
+    def configured_sleeves(self) -> list[str]:
+        sleeves: list[str] = []
+        sports = self.ctx.config.sports or {}
+        for sport in sports:
+            for rule in self.ctx.config.rules_for(sport):
+                if sport == "tennis" and rule == "model":
+                    sleeve = "tennis_elo"
+                else:
+                    sleeve = f"{sport}_{rule}"
+                if sleeve not in sleeves:
+                    sleeves.append(sleeve)
+        if not sleeves:
+            sleeves.append("tennis_elo")
+        for sleeve in self.ctx.config.sleeves.extra_sleeves:
+            if sleeve not in sleeves:
+                sleeves.append(sleeve)
+        for sleeve in self.ctx.config.sleeves.retired_sleeves:
+            if sleeve not in sleeves:
+                sleeves.append(sleeve)
+        rows = self.conn.execute(
+            "SELECT DISTINCT sleeve FROM bets WHERE sleeve IS NOT NULL"
+        ).fetchall()
+        for row in rows:
+            sleeve = str(row["sleeve"])
+            if sleeve not in sleeves:
+                sleeves.append(sleeve)
+        return sleeves
 
-    def open_exposure(self) -> float:
-        value = self.conn.execute(
-            "SELECT COALESCE(SUM(stake), 0) FROM bets WHERE status = 'open'"
-        ).fetchone()[0]
+    def sleeve_starting(self, sleeve: str | None = None) -> float:
+        return float(self.ctx.config.sleeves.starting)
+
+    def current_bankroll(self, sleeve: str | None = None) -> float:
+        if sleeve is not None:
+            spent = self.conn.execute(
+                "SELECT COALESCE(SUM(stake + entry_fee), 0) FROM bets "
+                "WHERE sleeve = ?",
+                (sleeve,),
+            ).fetchone()[0]
+            returned = self.conn.execute(
+                "SELECT COALESCE(SUM(payout), 0) FROM bets "
+                "WHERE status = 'settled' AND sleeve = ?",
+                (sleeve,),
+            ).fetchone()[0]
+            return float(self.sleeve_starting(sleeve) - spent + returned)
+        return sum(self.current_bankroll(item) for item in self.configured_sleeves())
+
+    def open_exposure(self, sleeve: str | None = None) -> float:
+        if sleeve is None:
+            value = self.conn.execute(
+                "SELECT COALESCE(SUM(stake), 0) FROM bets WHERE status = 'open'"
+            ).fetchone()[0]
+        else:
+            value = self.conn.execute(
+                "SELECT COALESCE(SUM(stake), 0) FROM bets "
+                "WHERE status = 'open' AND sleeve = ?",
+                (sleeve,),
+            ).fetchone()[0]
         return float(value)
 
-    def realized_pnl(self) -> float:
-        value = self.conn.execute(
-            "SELECT COALESCE(SUM(profit), 0) FROM bets WHERE status = 'settled'"
-        ).fetchone()[0]
+    def realized_pnl(self, sleeve: str | None = None) -> float:
+        if sleeve is None:
+            value = self.conn.execute(
+                "SELECT COALESCE(SUM(profit), 0) FROM bets WHERE status = 'settled'"
+            ).fetchone()[0]
+        else:
+            value = self.conn.execute(
+                "SELECT COALESCE(SUM(profit), 0) FROM bets "
+                "WHERE status = 'settled' AND sleeve = ?",
+                (sleeve,),
+            ).fetchone()[0]
         return float(value)
 
-    def bets_today(self, strategy: str) -> int:
+    def bets_today(self, sleeve: str) -> int:
         today = utc_now().date().isoformat()
         value = self.conn.execute(
-            "SELECT COUNT(*) FROM bets WHERE strategy = ? AND substr(placed_at, 1, 10) = ?",
-            (strategy, today),
+            "SELECT COUNT(*) FROM bets WHERE sleeve = ? AND substr(placed_at, 1, 10) = ?",
+            (sleeve, today),
         ).fetchone()[0]
         return int(value)
 
-    def has_event(self, strategy: str, event_ticker: str) -> bool:
+    def has_event(self, sleeve: str, event_ticker: str) -> bool:
         row = self.conn.execute(
-            "SELECT 1 FROM bets WHERE strategy = ? AND event_ticker = ?",
-            (strategy, event_ticker),
+            "SELECT 1 FROM bets WHERE sleeve = ? AND event_ticker = ?",
+            (sleeve, event_ticker),
         ).fetchone()
         return row is not None
 
+    def log_predictions(
+        self,
+        event: Event,
+        probabilities: dict[str, float],
+        model_version: str,
+        sleeve: str | None = None,
+    ) -> int:
+        fair = fair_probabilities(event) or {}
+        created = utc_now().isoformat()
+        written = 0
+        for market in event.markets:
+            probability = probabilities.get(market.player)
+            if probability is None:
+                continue
+            fair_prob = fair.get(market.player)
+            entry_price = market.yes_ask
+            if fair_prob is None or entry_price is None or entry_price <= 0:
+                continue
+            cursor = self.conn.execute(
+                """
+                INSERT OR IGNORE INTO predictions (
+                    sport, league, event_ticker, market_ticker, title, outcome,
+                    start_time, model_version, sleeve, model_prob, fair_prob,
+                    edge, entry_price, status, flags, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+                """,
+                (
+                    event.sport,
+                    event.league,
+                    event.event_ticker,
+                    market.ticker,
+                    event.title,
+                    market.player,
+                    event.start_time.isoformat() if event.start_time else None,
+                    model_version,
+                    sleeve or sleeve_for(event.sport, "model"),
+                    float(probability),
+                    float(fair_prob),
+                    float(probability - fair_prob),
+                    float(entry_price),
+                    "low_liquidity"
+                    if market.volume < 500 or market.open_interest < 100
+                    else "",
+                    created,
+                ),
+            )
+            written += int(cursor.rowcount > 0)
+        self.conn.commit()
+        return written
+
+    def open_predictions(
+        self,
+        within_hours: int = 12,
+        lookback_hours: int = 0,
+    ) -> list[sqlite3.Row]:
+        now = utc_now()
+        cutoff = (now + timedelta(hours=within_hours)).isoformat()
+        floor = (now - timedelta(hours=lookback_hours)).isoformat()
+        return list(
+            self.conn.execute(
+                """
+                SELECT * FROM predictions
+                WHERE status = 'open'
+                  AND (start_time IS NULL OR (start_time <= ? AND start_time >= ?))
+                ORDER BY start_time ASC
+                """,
+                (cutoff, floor),
+            )
+        )
+
+    def capture_prediction_closing(
+        self,
+        market_ticker: str,
+        market: Market,
+    ) -> int:
+        if market.status.lower() not in {"active", "open"} or market.result:
+            return 0
+        price = None
+        if market.yes_bid in {0.0, 1.0} or market.yes_ask in {0.0, 1.0}:
+            price = market.last_price
+        else:
+            price = market.mid or market.last_price
+        if price is None or not (0.0 < price < 1.0):
+            return 0
+        rows = self.conn.execute(
+            "SELECT id, entry_price FROM predictions "
+            "WHERE market_ticker = ? AND status = 'open' AND closing_price IS NULL",
+            (market_ticker,),
+        ).fetchall()
+        now = utc_now().isoformat()
+        for row in rows:
+            self.conn.execute(
+                "UPDATE predictions SET closing_price = ?, clv = ?, closing_at = ? "
+                "WHERE id = ?",
+                (price, price - float(row["entry_price"]), now, row["id"]),
+            )
+        self.conn.commit()
+        return len(rows)
+
+    def settle_predictions(self, market: Market) -> int:
+        result = (market.result or "").lower()
+        if result not in {"yes", "no", "void", "scalar"}:
+            return 0
+        settlement_value = market.settlement_value
+        if result == "scalar" and settlement_value is None:
+            return 0
+        rows = self.conn.execute(
+            "SELECT id FROM predictions WHERE market_ticker = ? AND status = 'open'",
+            (market.ticker,),
+        ).fetchall()
+        now = utc_now().isoformat()
+        for row in rows:
+            self.conn.execute(
+                "UPDATE predictions SET status = 'settled', result = ?, "
+                "settlement_value = ?, settled_at = ? WHERE id = ?",
+                (result, settlement_value, now, row["id"]),
+            )
+        self.conn.commit()
+        return len(rows)
+
+    def predictions_needing_close(self, days: int = 14) -> list[dict[str, Any]]:
+        now = utc_now()
+        floor = (now - timedelta(days=days)).isoformat()
+        ceiling = (now - timedelta(minutes=5)).isoformat()
+        rows = self.conn.execute(
+            """
+            SELECT market_ticker, MIN(start_time) AS start_time
+            FROM predictions
+            WHERE closing_price IS NULL
+              AND start_time IS NOT NULL
+              AND start_time >= ?
+              AND start_time <= ?
+            GROUP BY market_ticker
+            ORDER BY start_time ASC
+            """,
+            (floor, ceiling),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def bets_needing_close(self, days: int = 14) -> list[dict[str, Any]]:
+        now = utc_now()
+        floor = (now - timedelta(days=days)).isoformat()
+        ceiling = (now - timedelta(minutes=5)).isoformat()
+        rows = self.conn.execute(
+            """
+            SELECT market_ticker, MIN(start_time) AS start_time
+            FROM bets
+            WHERE closing_price IS NULL
+              AND start_time IS NOT NULL
+              AND start_time >= ?
+              AND start_time <= ?
+            GROUP BY market_ticker
+            ORDER BY start_time ASC
+            """,
+            (floor, ceiling),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def backfill_closing(self, market_ticker: str, price: float, at: str | None) -> int:
+        if not (0.0 < price < 1.0):
+            return 0
+        now = at or utc_now().isoformat()
+        bets = self.conn.execute(
+            "UPDATE bets SET closing_price = ?, clv = ? - entry_price, closing_at = ? "
+            "WHERE market_ticker = ? AND closing_price IS NULL",
+            (price, price, now, market_ticker),
+        ).rowcount
+        predictions = self.conn.execute(
+            "UPDATE predictions SET closing_price = ?, clv = ? - entry_price, closing_at = ? "
+            "WHERE market_ticker = ? AND closing_price IS NULL",
+            (price, price, now, market_ticker),
+        ).rowcount
+        self.conn.commit()
+        return int(bets + predictions)
+
+    def last_prediction_at(self) -> datetime | None:
+        row = self.conn.execute(
+            "SELECT MAX(created_at) FROM predictions"
+        ).fetchone()
+        return _parse_iso(row[0] if row else None)
+
+    def all_predictions(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM predictions ORDER BY created_at ASC"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def place_pick(self, pick: Pick) -> tuple[bool, str]:
-        if self.has_event(pick.strategy, pick.event_ticker):
+        if self.has_event(pick.sleeve, pick.event_ticker):
             return False, "duplicate"
-        if self.bets_today(pick.strategy) >= self.ctx.config.strategy.max_bets_per_day:
+        if self.bets_today(pick.sleeve) >= self.ctx.config.strategy.max_bets_per_day:
             return False, "daily_limit"
-        bankroll = self.current_bankroll()
-        if bankroll <= self.ctx.config.bankroll.stop_below:
+        bankroll = self.current_bankroll(pick.sleeve)
+        if bankroll <= self.ctx.config.sleeves.stop_below:
             return False, "stop_below"
         if bankroll < pick.stake + pick.entry_fee:
             return False, "insufficient_bankroll"
         max_exposure = (
             self.ctx.config.strategy.max_open_exposure_pct * bankroll
         )
-        if self.open_exposure() + pick.stake > max_exposure:
+        if self.open_exposure(pick.sleeve) + pick.stake > max_exposure:
             return False, "exposure_limit"
         now = utc_now().isoformat()
         self.conn.execute(
@@ -156,11 +497,12 @@ class Ledger:
                 strategy, event_ticker, series_ticker, tour, title, tournament,
                 surface, start_time, market_ticker, player, side, entry_price,
                 entry_fee, fair_prob, model_prob, edge, ev, stake, status,
-                placed_at, model_version
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+                placed_at, model_version, sport, league, sleeve, rule, outcome,
+                home_team, away_team, flags
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                pick.strategy,
+                pick.sleeve,
                 pick.event_ticker,
                 pick.series_ticker,
                 pick.tour,
@@ -180,6 +522,14 @@ class Ledger:
                 pick.stake,
                 now,
                 pick.model_version,
+                pick.sport,
+                pick.league,
+                pick.sleeve,
+                pick.rule,
+                pick.outcome or pick.player,
+                pick.home_team,
+                pick.away_team,
+                pick.flags,
             ),
         )
         self.conn.commit()
@@ -220,10 +570,14 @@ class Ledger:
         return result
 
     def capture_closing(self, bet: sqlite3.Row, market: Market) -> bool:
-        price = market.mid
-        if price is None:
+        if market.status.lower() not in {"active", "open"} or market.result:
+            return False
+        price = None
+        if market.yes_bid in {0.0, 1.0} or market.yes_ask in {0.0, 1.0}:
             price = market.last_price
-        if price is None:
+        else:
+            price = market.mid or market.last_price
+        if price is None or not (0.0 < price < 1.0):
             return False
         clv = price - float(bet["entry_price"])
         self.conn.execute(
@@ -239,14 +593,24 @@ class Ledger:
 
     def settle(self, bet: sqlite3.Row, market: Market) -> bool:
         result = (market.result or "").lower()
-        if result not in {"yes", "no", "void"}:
+        if result not in {"yes", "no", "void", "scalar"}:
             return False
         stake = float(bet["stake"])
         entry_price = float(bet["entry_price"])
         entry_fee = float(bet["entry_fee"])
+        settlement_value: float | None = None
         if result == "void":
             payout = stake
             profit = -entry_fee
+        elif result == "scalar":
+            if market.settlement_value is None:
+                return False
+            settlement_value = float(market.settlement_value)
+            if not (0.0 <= settlement_value <= 1.0):
+                return False
+            contracts = stake / entry_price
+            payout = contracts * settlement_value
+            profit = payout - stake - entry_fee
         else:
             contracts = stake / entry_price
             payout = contracts if result == "yes" else 0.0
@@ -255,10 +619,17 @@ class Ledger:
             """
             UPDATE bets
             SET status = 'settled', result = ?, payout = ?, profit = ?,
-                settled_at = ?
+                settled_at = ?, settlement_value = ?
             WHERE id = ?
             """,
-            (result, payout, profit, utc_now().isoformat(), bet["id"]),
+            (
+                result,
+                payout,
+                profit,
+                utc_now().isoformat(),
+                settlement_value,
+                bet["id"],
+            ),
         )
         self.conn.commit()
         return True
@@ -314,6 +685,48 @@ class Ledger:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def sleeve_rows(self) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for sleeve in self.configured_sleeves():
+            bets = self.conn.execute(
+                "SELECT * FROM bets WHERE sleeve = ? ORDER BY placed_at",
+                (sleeve,),
+            ).fetchall()
+            settled = [dict(row) for row in bets if row["status"] == "settled"]
+            open_bets = [row for row in bets if row["status"] == "open"]
+            realized = sum(float(row["profit"] or 0) for row in settled)
+            staked = sum(float(row["stake"] or 0) for row in settled)
+            leagues = sorted(
+                {
+                    str(row["league"])
+                    for row in bets
+                    if row["league"]
+                }
+            )
+            rows.append(
+                {
+                    "sleeve": sleeve,
+                    "sport": (dict(bets[0]).get("sport") if bets else sleeve.split("_", 1)[0]),
+                    "league": (
+                        leagues[0]
+                        if len(leagues) == 1
+                        else ("multiple" if leagues else "")
+                    ),
+                    "rule": (dict(bets[0]).get("rule") if bets else sleeve.rsplit("_", 1)[-1]),
+                    "starting": round(self.sleeve_starting(sleeve), 2),
+                    "bankroll": round(self.current_bankroll(sleeve), 2),
+                    "realized_pnl": round(realized, 2),
+                    "staked": round(staked, 2),
+                    "roi": (realized / staked) if staked else 0.0,
+                    "open_bets": len(open_bets),
+                    "open_exposure": round(sum(float(row["stake"] or 0) for row in open_bets), 2),
+                    "n": len(bets),
+                    "settled": len(settled),
+                    "retired": sleeve in self.ctx.config.sleeves.retired_sleeves,
+                }
+            )
+        return rows
+
     def status(self) -> dict[str, Any]:
         total = self.conn.execute("SELECT COUNT(*) FROM bets").fetchone()[0]
         open_count = self.conn.execute(
@@ -322,6 +735,7 @@ class Ledger:
         settled = self.conn.execute(
             "SELECT COUNT(*) FROM bets WHERE status = 'settled'"
         ).fetchone()[0]
+        sleeves = self.sleeve_rows()
         return {
             "bankroll": round(self.current_bankroll(), 2),
             "realized_pnl": round(self.realized_pnl(), 2),
@@ -329,4 +743,5 @@ class Ledger:
             "total_bets": int(total),
             "open_bets": int(open_count),
             "settled_bets": int(settled),
+            "sleeves": sleeves,
         }

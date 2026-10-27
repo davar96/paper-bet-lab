@@ -13,3 +13,6 @@ data/.cycle.lock/
 data/.model.lock/
 data/*.db-wal
 data/*.db-shm
+
+# Paper Bet Lab pause marker
+data/PAUSE_BETTING

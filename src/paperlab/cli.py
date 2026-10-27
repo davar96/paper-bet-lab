@@ -3,16 +3,25 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+from .backfill import backfill_missing_closing
 from .config import AppContext, load_context
 from .dashboard import serve_dashboard
-from .health import cycle_health
+from .health import cycle_health, model_health
 from .kalshi import KalshiClient, fetch_upcoming_events
+from .kalshi_history import download_series_history
 from .ledger import Ledger
-from .model import TennisModel, backtest, build_model
+from .model import backtest, build_model
+from .models import ModelRegistry
+from .nba import build_nba_model
 from .report import write_reports
-from .strategy import build_control_pick, evaluate_event
+from .schedules import enrich_home_away
+from .soccer import build_soccer_model, build_ucl_model
+from .soccer_v2 import build_soccer_v2_model
+from .strategy import build_rule_pick, evaluate_model_event, sleeve_for
+from .tennis_v2 import build_tennis_v2_model
+from .ufc import build_ufc_model
 
 
 def _ctx(args: argparse.Namespace) -> AppContext:
@@ -39,90 +48,265 @@ def cmd_backtest(ctx: AppContext) -> int:
     return 0
 
 
+def cmd_build_models(ctx: AppContext, args: argparse.Namespace) -> int:
+    sport = getattr(args, "sport", "all")
+    force = bool(getattr(args, "force", False))
+    freeze = bool(getattr(args, "freeze_calibration", False))
+    if sport in {"all", "tennis"}:
+        build_model(ctx, force_download=force, freeze_calibration=freeze)
+        build_tennis_v2_model(ctx, force=force, freeze_calibration=freeze)
+    if sport in {"all", "nba"}:
+        build_nba_model(ctx, force=force, freeze_calibration=freeze)
+    if sport in {"all", "soccer"}:
+        build_soccer_model(ctx, force=force, freeze_calibration=freeze)
+        try:
+            build_ucl_model(ctx, force=force, freeze_calibration=freeze)
+        except Exception as error:  # noqa: BLE001 - UCL data is optional
+            print(f"skip UCL model: {error}")
+        build_soccer_v2_model(ctx, force=force, freeze_calibration=freeze)
+    if sport in {"all", "ufc"}:
+        build_ufc_model(ctx, force=force, freeze_calibration=freeze)
+    return 0
+
+
+def _picks_for_event(
+    event: object,
+    registry: ModelRegistry,
+    ctx: AppContext,
+) -> list:
+    from .kalshi import Event
+
+    assert isinstance(event, Event)
+    picks = []
+    rules = ctx.config.rules_for(event.sport)
+    probabilities = registry.probabilities(event)
+    version = registry.version_for(event)
+    if probabilities and "model" in rules:
+        model_pick = evaluate_model_event(
+            event, probabilities, ctx.config, version
+        )
+        if model_pick is not None:
+            picks.append(model_pick)
+    for rule in rules:
+        if rule == "model":
+            continue
+        pick = build_rule_pick(event, rule, ctx.config, version)
+        if pick is not None:
+            picks.append(pick)
+    return picks
+
+
 def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
-    model = TennisModel.load(ctx)
+    registry = ModelRegistry.load(ctx)
     with Ledger(ctx) as ledger, KalshiClient(ctx) as client:
         events, warnings = fetch_upcoming_events(ctx, client=client)
         for warning in warnings:
             print(f"warning: {warning}")
-        model_picks = []
+        events = enrich_home_away(events, ctx)
+        by_event = []
         for event in events:
-            pick = evaluate_event(event, model, ctx.config)
-            if pick is not None:
-                model_picks.append((event, pick))
+            probabilities = registry.probabilities(event)
+            if probabilities:
+                ledger.log_predictions(
+                    event,
+                    probabilities,
+                    registry.version_for(event),
+                    sleeve_for(event.sport, "model"),
+                )
+            picks = _picks_for_event(event, registry, ctx)
+            v2_sleeve = registry.v2_sleeve(event)
+            if v2_sleeve and v2_sleeve in ctx.config.sleeves.extra_sleeves:
+                v2_probabilities = registry.v2_probabilities(event)
+                if v2_probabilities:
+                    v2_version = registry.v2_version(event)
+                    ledger.log_predictions(
+                        event,
+                        v2_probabilities,
+                        v2_version,
+                        v2_sleeve,
+                    )
+                    v2_pick = evaluate_model_event(
+                        event,
+                        v2_probabilities,
+                        ctx.config,
+                        v2_version,
+                        sleeve=v2_sleeve,
+                    )
+                    if v2_pick is not None:
+                        picks.append(v2_pick)
+            if picks:
+                by_event.append((event, picks))
 
         if args.dry_run:
-            for event, pick in model_picks:
-                control = build_control_pick(event, ctx.config, model.version)
-                print(
-                    f"[dry-run] {pick.start_time} {pick.tour} {pick.title} | "
-                    f"{pick.player} @ {pick.entry_price:.3f} "
-                    f"model={pick.model_prob:.3f} fair={pick.fair_prob:.3f} "
-                    f"edge={pick.edge * 100:+.1f}pp ev={pick.ev * 100:+.1f}% "
-                    f"control={control.player if control else '-'}"
-                )
-            print(f"events={len(events)} model_picks={len(model_picks)}")
+            for event, picks in by_event:
+                for pick in picks:
+                    print(
+                        f"[dry-run] {pick.sport}/{pick.league} "
+                        f"{pick.start_time} {pick.title} | "
+                        f"{pick.sleeve} {pick.player} @ {pick.entry_price:.3f} "
+                        f"model={pick.model_prob:.3f} fair={pick.fair_prob:.3f} "
+                        f"edge={pick.edge * 100:+.1f}pp ev={pick.ev * 100:+.1f}% "
+                        f"{pick.flags}"
+                    )
+            print(
+                f"events={len(events)} pick_events={len(by_event)} "
+                f"picks={sum(len(picks) for _, picks in by_event)}"
+            )
             return 0
 
         placed = 0
         skipped = 0
-        for event, pick in model_picks:
-            ok, reason = ledger.place_pick(pick)
-            if ok:
-                placed += 1
-            else:
-                skipped += 1
-                print(f"skip model {pick.event_ticker}: {reason}")
-            control = build_control_pick(event, ctx.config, model.version)
-            if control is not None:
-                ledger.place_pick(control)
+        for event, picks in by_event:
+            for pick in picks:
+                ok, reason = ledger.place_pick(pick)
+                if ok:
+                    placed += 1
+                else:
+                    skipped += 1
+                    print(f"skip {pick.sleeve} {pick.event_ticker}: {reason}")
 
         print(
-            f"events={len(events)} picks={len(model_picks)} "
+            f"events={len(events)} pick_events={len(by_event)} "
             f"placed={placed} skipped={skipped} "
             f"bankroll={ledger.current_bankroll():.2f}"
         )
     return 0
 
 
+def closing_target(
+    start: datetime | None,
+    close_time: datetime | None,
+) -> datetime | None:
+    if start is None:
+        return None
+    target = start - timedelta(minutes=45)
+    if close_time is not None and close_time < start:
+        target = min(target, close_time - timedelta(minutes=60))
+    return target
+
+
+def _start_time(value: object) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def cmd_close(ctx: AppContext) -> int:
+    now = datetime.now(timezone.utc)
     with Ledger(ctx) as ledger, KalshiClient(ctx) as client:
-        bets = ledger.bets_starting_within(
-            ctx.config.strategy.closing_window_minutes
-        )
-        captured = 0
-        for bet in bets:
-            try:
-                market = client.get_market(bet["market_ticker"])
-            except Exception as error:  # noqa: BLE001
-                print(f"close failed {bet['market_ticker']}: {error}")
+        bets_by_ticker: dict[str, list] = {}
+        for bet in ledger.open_bets():
+            start = _start_time(bet["start_time"])
+            if start is not None and not (
+                now - timedelta(hours=2) <= start <= now + timedelta(hours=8)
+            ):
                 continue
-            if ledger.capture_closing(bet, market):
-                captured += 1
-        print(f"closing_candidates={len(bets)} captured={captured}")
+            bets_by_ticker.setdefault(str(bet["market_ticker"]), []).append(bet)
+        predictions_by_ticker: dict[str, list] = {}
+        for prediction in ledger.open_predictions(
+            within_hours=8, lookback_hours=2
+        ):
+            predictions_by_ticker.setdefault(
+                str(prediction["market_ticker"]), []
+            ).append(prediction)
+        tickers = sorted(set(bets_by_ticker) | set(predictions_by_ticker))
+        captured = 0
+        candidates = 0
+        for ticker in tickers:
+            try:
+                market = client.get_market(ticker)
+            except Exception as error:  # noqa: BLE001
+                print(f"close failed {ticker}: {error}")
+                continue
+            eligible = False
+            for bet in bets_by_ticker.get(ticker, []):
+                start = _start_time(bet["start_time"])
+                target = closing_target(start, market.close_time)
+                if target is None or now < target:
+                    continue
+                deadline = (
+                    market.close_time
+                    if market.close_time is not None
+                    and market.close_time < (start or now)
+                    else start
+                )
+                if deadline is not None and now >= deadline:
+                    continue
+                eligible = True
+                if ledger.capture_closing(bet, market):
+                    captured += 1
+            for prediction in predictions_by_ticker.get(ticker, []):
+                start = _start_time(prediction["start_time"])
+                target = closing_target(start, market.close_time)
+                if target is None or now < target:
+                    continue
+                deadline = (
+                    market.close_time
+                    if market.close_time is not None
+                    and market.close_time < (start or now)
+                    else start
+                )
+                if deadline is not None and now >= deadline:
+                    continue
+                eligible = True
+                ledger.capture_prediction_closing(ticker, market)
+            if eligible:
+                candidates += 1
+        print(f"closing_candidates={candidates} captured={captured}")
     return 0
 
 
 def cmd_settle(ctx: AppContext) -> int:
     with Ledger(ctx) as ledger, KalshiClient(ctx) as client:
         bets = ledger.open_bets()
-        settled = 0
+        bets_by_ticker: dict[str, list] = {}
         for bet in bets:
+            bets_by_ticker.setdefault(str(bet["market_ticker"]), []).append(bet)
+        prediction_tickers = {
+            str(row["market_ticker"])
+            for row in ledger.open_predictions(
+                within_hours=0, lookback_hours=72
+            )
+        }
+        tickers = sorted(set(bets_by_ticker) | prediction_tickers)
+        settled = 0
+        for ticker in tickers:
             try:
-                market = client.get_market(bet["market_ticker"])
+                market = client.get_market(ticker)
             except Exception as error:  # noqa: BLE001
-                print(f"settle failed {bet['market_ticker']}: {error}")
+                print(f"settle failed {ticker}: {error}")
                 continue
-            if ledger.settle(bet, market):
-                settled += 1
+            for bet in bets_by_ticker.get(ticker, []):
+                if ledger.settle(bet, market):
+                    settled += 1
+            ledger.settle_predictions(market)
         voided = ledger.void_stale()
         print(f"open={len(bets)} settled={settled} voided={voided}")
     return 0
 
 
+def cmd_backfill_closing(ctx: AppContext, args: argparse.Namespace) -> int:
+    print(backfill_missing_closing(ctx, days=args.days))
+    return 0
+
+
+def cmd_history(ctx: AppContext, args: argparse.Namespace) -> int:
+    download_series_history(
+        ctx,
+        args.series,
+        max_events=args.limit,
+        interval=args.interval,
+    )
+    return 0
+
+
 def cmd_report(ctx: AppContext, args: argparse.Namespace) -> int:
     with Ledger(ctx) as ledger:
-        metrics = write_reports(ctx, ledger, ctx.config.model.version)
+        metrics = write_reports(ctx, ledger, "multi-sport")
         metrics["bankroll"] = round(ledger.current_bankroll(), 2)
         print(metrics)
     return 0
@@ -138,6 +322,7 @@ def cmd_health(ctx: AppContext) -> int:
     with Ledger(ctx) as ledger:
         payload = {
             "health": cycle_health(ledger.last_cycle()),
+            "model_health": model_health(ctx),
             "status": ledger.status(),
             "last_cycle": ledger.last_cycle(),
         }
@@ -152,12 +337,37 @@ def cmd_dashboard(ctx: AppContext, args: argparse.Namespace) -> int:
 
 def cmd_cycle(ctx: AppContext) -> int:
     with Ledger(ctx) as ledger:
+        previous = ledger.last_cycle()
+        last_scan = ledger.last_prediction_at()
         run_id = ledger.begin_cycle()
     try:
         cmd_close(ctx)
         cmd_settle(ctx)
         now = datetime.now(timezone.utc)
-        if now.hour % 6 == 0 and now.minute < 20:
+        paused = (ctx.root / "data" / "PAUSE_BETTING").exists()
+        gap_minutes = None
+        if previous:
+            previous_at = previous.get("finished_at") or previous.get("started_at")
+            try:
+                parsed = datetime.fromisoformat(
+                    str(previous_at).replace("Z", "+00:00")
+                )
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                gap_minutes = (now - parsed.astimezone(timezone.utc)).total_seconds() / 60
+            except (TypeError, ValueError):
+                gap_minutes = None
+        scan_due = (
+            (now.hour % 6 == 0 and now.minute < 20)
+            or (last_scan is None)
+            or (now - last_scan).total_seconds() > 5 * 3600
+            or (gap_minutes is not None and gap_minutes > 90)
+        )
+        if paused:
+            print("betting paused: data/PAUSE_BETTING exists")
+        elif scan_due:
+            if gap_minutes is not None and gap_minutes > 90:
+                print(f"catch-up scan after {gap_minutes:.0f} min gap")
             args = argparse.Namespace(dry_run=False)
             cmd_scan(ctx, args)
         with Ledger(ctx) as ledger:
@@ -189,12 +399,37 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Keep the existing calibration coefficients and only refresh Elo state",
     )
-    subparsers.add_parser("backtest", help="Evaluate the frozen model on the test window")
+    build_all = subparsers.add_parser(
+        "build-models", help="Download data and build all configured sport models"
+    )
+    build_all.add_argument(
+        "--sport",
+        default="all",
+        choices=["all", "tennis", "nba", "soccer", "ufc"],
+    )
+    build_all.add_argument("--force", action="store_true", help="Re-download raw data")
+    build_all.add_argument(
+        "--freeze-calibration",
+        action="store_true",
+        help="Keep existing calibration coefficients and only refresh Elo state",
+    )
+    subparsers.add_parser("refresh-models", help="Refresh all model states with frozen calibration")
+    subparsers.add_parser("backtest", help="Evaluate the frozen tennis model on the test window")
     scan = subparsers.add_parser("scan", help="Fetch markets and place paper bets")
     scan.add_argument("--dry-run", action="store_true", help="Print picks without placing")
     subparsers.add_parser("close", help="Capture closing prices for open bets")
     subparsers.add_parser("settle", help="Settle open bets")
     subparsers.add_parser("report", help="Regenerate HTML and Markdown reports")
+    backfill = subparsers.add_parser(
+        "backfill-closing", help="Backfill missing closing prices from Kalshi candles"
+    )
+    backfill.add_argument("--days", type=int, default=14)
+    history = subparsers.add_parser(
+        "history", help="Download settled Kalshi event/candlestick history"
+    )
+    history.add_argument("--series", default="KXNBAGAME")
+    history.add_argument("--limit", type=int, default=10)
+    history.add_argument("--interval", type=int, default=60, choices=[1, 60, 1440])
     subparsers.add_parser("status", help="Print bankroll and ledger status")
     subparsers.add_parser("health", help="Print scheduler health and last cycle")
     dashboard = subparsers.add_parser("dashboard", help="Serve the local dashboard")
@@ -213,6 +448,13 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_init(ctx)
         if args.command == "build-model":
             return cmd_build_model(ctx, args)
+        if args.command == "build-models":
+            return cmd_build_models(ctx, args)
+        if args.command == "refresh-models":
+            args.sport = "all"
+            args.force = False
+            args.freeze_calibration = True
+            return cmd_build_models(ctx, args)
         if args.command == "backtest":
             return cmd_backtest(ctx)
         if args.command == "scan":
@@ -223,6 +465,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_settle(ctx)
         if args.command == "report":
             return cmd_report(ctx, args)
+        if args.command == "backfill-closing":
+            return cmd_backfill_closing(ctx, args)
+        if args.command == "history":
+            return cmd_history(ctx, args)
         if args.command == "status":
             return cmd_status(ctx)
         if args.command == "health":

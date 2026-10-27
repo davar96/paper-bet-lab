@@ -27,8 +27,8 @@ jobs:
       - name: Install
         run: pip install -e .
 
-      - name: Rebuild Elo state
-        run: python -m paperlab.cli build-model --freeze-calibration
+      - name: Refresh all sport models
+        run: python -m paperlab.cli refresh-models
 
       - name: Commit model state
         run: |

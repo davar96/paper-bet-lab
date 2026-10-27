@@ -4,7 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 from paperlab.kalshi import Event, Market
 from paperlab.model import ModelPrediction
-from paperlab.strategy import build_control_pick, evaluate_event, fair_probabilities
+from paperlab.strategy import (
+    build_control_pick,
+    build_rule_pick,
+    evaluate_event,
+    evaluate_model_event,
+    fair_probabilities,
+)
 from paperlab.surfaces import infer_surface
 
 
@@ -96,3 +102,56 @@ def test_infer_surface() -> None:
     assert infer_surface("Roland Garros") == "Clay"
     assert infer_surface("ATP Lyon") == "Hard"
     assert infer_surface("Unknown Event") is None
+
+
+def make_three_way_event() -> Event:
+    return Event(
+        event_ticker="KXEPLGAME-TEST",
+        series_ticker="KXEPLGAME",
+        tour="epl",
+        title="Newcastle vs Everton",
+        tournament="EPL",
+        start_time=datetime.now(timezone.utc) + timedelta(minutes=60),
+        markets=(
+            make_market("Newcastle", 0.40, 0.42),
+            make_market("Everton", 0.30, 0.32),
+            make_market("Tie", 0.28, 0.30),
+        ),
+        sport="soccer",
+        league="epl",
+        home_team="Newcastle",
+        away_team="Everton",
+    )
+
+
+def test_three_way_fair_probabilities() -> None:
+    fair = fair_probabilities(make_three_way_event())
+    assert fair is not None
+    assert abs(sum(fair.values()) - 1.0) < 1e-9
+    assert set(fair) == {"Newcastle", "Everton", "Tie"}
+
+
+def test_model_pick_uses_sleeve(ctx) -> None:
+    pick = evaluate_model_event(
+        make_three_way_event(),
+        {"Newcastle": 0.55, "Everton": 0.25, "Tie": 0.20},
+        ctx.config,
+        "soccer-test",
+    )
+    assert pick is not None
+    assert pick.sport == "soccer"
+    assert pick.sleeve == "soccer_model"
+    assert pick.rule == "model"
+
+
+def test_three_way_rules(ctx) -> None:
+    favorite = build_rule_pick(
+        make_three_way_event(), "favorite", ctx.config, "soccer-test"
+    )
+    underdog = build_rule_pick(
+        make_three_way_event(), "underdog", ctx.config, "soccer-test"
+    )
+    assert favorite is not None and favorite.player == "Newcastle"
+    assert underdog is not None and underdog.player == "Everton"
+    assert favorite.sleeve == "soccer_favorite"
+    assert underdog.sleeve == "soccer_underdog"

@@ -63,6 +63,8 @@ class Market:
     start_time: datetime | None
     rules_primary: str
     raw: dict[str, Any] = field(repr=False)
+    close_time: datetime | None = None
+    settlement_value: float | None = None
 
     @property
     def mid(self) -> float | None:
@@ -86,10 +88,26 @@ class Event:
     tournament: str | None
     start_time: datetime | None
     markets: tuple[Market, ...]
+    sport: str = "tennis"
+    league: str | None = None
+    home_team: str | None = None
+    away_team: str | None = None
 
     @property
     def players(self) -> tuple[str, str]:
         return (self.markets[0].player, self.markets[1].player)
+
+    @property
+    def outcomes(self) -> tuple[str, ...]:
+        return tuple(market.player for market in self.markets)
+
+    @property
+    def draw_outcome(self) -> str | None:
+        for market in self.markets:
+            label = market.player.strip().lower()
+            if label in {"tie", "draw"}:
+                return market.player
+        return None
 
 
 _TOURNAMENT_RE = re.compile(
@@ -146,6 +164,8 @@ def _parse_market(raw: dict[str, Any], tour: str) -> Market:
         ),
         rules_primary=str(raw.get("rules_primary") or ""),
         raw=raw,
+        close_time=_utc(raw.get("close_time")),
+        settlement_value=_first_float(raw.get("settlement_value_dollars")),
     )
 
 
@@ -231,6 +251,9 @@ def _events_from_markets(
     raw_markets: Iterable[dict[str, Any]],
     tour: str,
     series_ticker: str,
+    sport: str = "tennis",
+    league: str | None = None,
+    allow_draw: bool = False,
 ) -> list[Event]:
     grouped: dict[str, list[Market]] = {}
     for raw in raw_markets:
@@ -245,10 +268,16 @@ def _events_from_markets(
 
     events: list[Event] = []
     for event_ticker, markets in grouped.items():
-        if len(markets) != 2:
+        expected = 3 if allow_draw else 2
+        if len(markets) != expected:
             continue
         players = {market.player for market in markets}
-        if len(players) != 2 or any(not player for player in players):
+        if len(players) != expected or any(not player for player in players):
+            continue
+        if allow_draw and not any(
+            market.player.strip().lower() in {"tie", "draw"}
+            for market in markets
+        ):
             continue
         start_times = [market.start_time for market in markets if market.start_time]
         start_time = min(start_times) if start_times else None
@@ -259,10 +288,12 @@ def _events_from_markets(
                 event_ticker=event_ticker,
                 series_ticker=series_ticker,
                 tour=tour,
-                title=f"{ordered[0].player} vs {ordered[1].player}",
+                title=" vs ".join(market.player for market in ordered),
                 tournament=tournament,
                 start_time=start_time,
                 markets=ordered,
+                sport=sport,
+                league=league or tour,
             )
         )
     return events
@@ -279,23 +310,40 @@ def fetch_upcoming_events(
     client = client or KalshiClient(ctx)
     events: list[Event] = []
     warnings: list[str] = []
+    sports = ctx.config.sports or {
+        "tennis": type(
+            "TennisSport",
+            (),
+            {
+                "series": ctx.config.tennis.series,
+                "draw_market": False,
+            },
+        )()
+    }
     try:
-        for tour in ctx.config.tennis.tours:
-            series = ctx.config.tennis.series.get(tour)
-            if not series:
-                warnings.append(f"No Kalshi series configured for {tour}")
+        for sport, sport_config in sports.items():
+            if not sport_config.series:
+                warnings.append(f"No Kalshi series configured for {sport}")
                 continue
-            try:
-                raw_markets = client.get_markets(series, status="open")
-            except Exception as error:  # noqa: BLE001 - surfaced to caller
-                warnings.append(f"{series}: {error}")
-                continue
-            parsed = _events_from_markets(raw_markets, tour=tour, series_ticker=series)
-            for event in parsed:
-                if event.start_time is None:
+            for league, series in sport_config.series.items():
+                try:
+                    raw_markets = client.get_markets(series, status="open")
+                except Exception as error:  # noqa: BLE001 - surfaced to caller
+                    warnings.append(f"{series}: {error}")
                     continue
-                if now <= event.start_time <= horizon:
-                    events.append(event)
+                parsed = _events_from_markets(
+                    raw_markets,
+                    tour=league,
+                    series_ticker=series,
+                    sport=sport,
+                    league=league,
+                    allow_draw=sport_config.draw_market,
+                )
+                for event in parsed:
+                    if event.start_time is None:
+                        continue
+                    if now <= event.start_time <= horizon:
+                        events.append(event)
     finally:
         if own_client:
             client.close()

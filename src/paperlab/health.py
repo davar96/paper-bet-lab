@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -101,4 +102,85 @@ def cycle_health(
         "age_minutes": age_minutes,
         "last_cycle_at": finished.isoformat() if finished else None,
         "last_error": None,
+    }
+
+
+def _model_state_paths(ctx) -> list:
+    return [
+        ctx.model_dir / "elo_state.json",
+        ctx.sport_model_dir("nba") / "state.json",
+        ctx.sport_model_dir("ufc") / "state.json",
+        *sorted(ctx.sport_model_dir("soccer").glob("*/state.json")),
+        *sorted(ctx.sport_model_dir("soccer_v2").glob("*/state.json")),
+        ctx.sport_model_dir("tennis_v2") / "model.json",
+    ]
+
+
+def model_health(
+    ctx,
+    now: datetime | None = None,
+    warn_hours: float = 36.0,
+    error_hours: float = 72.0,
+) -> dict[str, Any]:
+    now = now or datetime.now(timezone.utc)
+    generated: list[tuple[str, datetime]] = []
+    for path in _model_state_paths(ctx):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        parsed = _parse(
+            payload.get("generated_at")
+            or payload.get("state_refreshed_at")
+            or payload.get("trained_at")
+        )
+        if parsed is not None:
+            generated.append((str(path), parsed))
+    if not generated:
+        return {
+            "status": "unknown",
+            "style": "warn",
+            "label": "No model state",
+            "message": "No model state timestamps were found.",
+            "age_hours": None,
+            "latest_at": None,
+            "oldest_at": None,
+        }
+    latest_path, latest = max(generated, key=lambda item: item[1])
+    oldest_path, oldest = min(generated, key=lambda item: item[1])
+    age_hours = max(0.0, (now - oldest).total_seconds() / 3600.0)
+    if age_hours <= warn_hours:
+        return {
+            "status": "ok",
+            "style": "ok",
+            "label": "Models fresh",
+            "message": f"Oldest model state is {age_hours:.1f} hours old.",
+            "age_hours": round(age_hours, 1),
+            "latest_at": latest.isoformat(),
+            "oldest_at": oldest.isoformat(),
+            "latest_path": latest_path,
+            "oldest_path": oldest_path,
+        }
+    if age_hours <= error_hours:
+        return {
+            "status": "stale",
+            "style": "warn",
+            "label": "Models stale",
+            "message": f"Oldest model state is {age_hours:.1f} hours old.",
+            "age_hours": round(age_hours, 1),
+            "latest_at": latest.isoformat(),
+            "oldest_at": oldest.isoformat(),
+            "latest_path": latest_path,
+            "oldest_path": oldest_path,
+        }
+    return {
+        "status": "error",
+        "style": "error",
+        "label": "Models very stale",
+        "message": f"Oldest model state is {age_hours:.1f} hours old. Run refresh-models.",
+        "age_hours": round(age_hours, 1),
+        "latest_at": latest.isoformat(),
+        "oldest_at": oldest.isoformat(),
+        "latest_path": latest_path,
+        "oldest_path": oldest_path,
     }

@@ -46,6 +46,46 @@ class TennisConfig(BaseModel):
     )
 
 
+class SportConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    series: dict[str, str] = Field(default_factory=dict)
+    espn: dict[str, str] = Field(default_factory=dict)
+    model: str | None = None
+    rules: list[str] | None = None
+    draw_market: bool = False
+    min_volume: float | None = None
+    min_open_interest: float | None = None
+    max_spread: float | None = None
+    min_price: float | None = None
+    max_price: float | None = None
+
+    def key_for_series(self, series_ticker: str) -> str | None:
+        for key, value in self.series.items():
+            if value == series_ticker:
+                return key
+        return None
+
+
+def _default_sports() -> dict[str, SportConfig]:
+    return {
+        "tennis": SportConfig(
+            series={"atp": "KXATPMATCH", "wta": "KXWTAMATCH"},
+            model="tennis",
+        )
+    }
+
+
+class SleeveConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    starting: float = 100.0
+    rules: list[str] = Field(default_factory=lambda: ["model"])
+    extra_sleeves: list[str] = Field(default_factory=list)
+    retired_sleeves: list[str] = Field(default_factory=list)
+    stop_below: float = 50.0
+
+
 class DataConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,6 +97,28 @@ class DataConfig(BaseModel):
     sackmann_end_year: int = 2026
     tennisdata_url: str = "https://tennis-data.co.uk/data.php"
     tennisdata_years: list[int] = Field(default_factory=lambda: [2026])
+    nba_start_season: str = "2015-16"
+    nba_end_season: str = "2026-27"
+    soccer_start_year: int = 2015
+    soccer_end_year: int = 2026
+    soccer_leagues: list[str] = Field(
+        default_factory=lambda: ["epl", "laliga", "bundesliga", "seriea", "ligue1"]
+    )
+    football_data_base_url: str = "https://www.football-data.co.uk/mmz4281"
+    ufc_results_url: str = (
+        "https://raw.githubusercontent.com/Greco1899/scrape_ufc_stats/"
+        "main/ufc_fight_results.csv"
+    )
+    ufc_events_url: str = (
+        "https://raw.githubusercontent.com/Greco1899/scrape_ufc_stats/"
+        "main/ufc_event_details.csv"
+    )
+    ucl_base_url: str = (
+        "https://raw.githubusercontent.com/openfootball/champions-league/"
+        "master"
+    )
+    ucl_start_year: int = 2015
+    ucl_end_year: int = 2025
 
 
 class ModelConfig(BaseModel):
@@ -80,6 +142,15 @@ class Config(BaseModel):
     tennis: TennisConfig
     data: DataConfig
     model: ModelConfig
+    sports: dict[str, SportConfig] = Field(default_factory=_default_sports)
+    sleeves: SleeveConfig = Field(default_factory=SleeveConfig)
+
+    def rules_for(self, sport: str) -> list[str]:
+        """Active rules for a sport, honouring a per-sport override."""
+        sport_config = self.sports.get(sport)
+        if sport_config is not None and sport_config.rules is not None:
+            return list(sport_config.rules)
+        return list(self.sleeves.rules)
 
 
 @dataclass(frozen=True)
@@ -94,6 +165,9 @@ class AppContext:
     @property
     def model_dir(self) -> Path:
         return self.root / "data" / "model"
+
+    def sport_model_dir(self, sport: str) -> Path:
+        return self.model_dir / sport
 
     @property
     def raw_dir(self) -> Path:

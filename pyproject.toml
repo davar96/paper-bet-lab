@@ -1,7 +1,7 @@
 [project]
 name = "paper-bet-lab"
 version = "0.1.0"
-description = "Unattended paper-trading lab for ATP/WTA tennis using Kalshi market data."
+description = "Unattended paper-trading lab for tennis, NBA, soccer, and UFC using Kalshi market data."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "httpx>=0.27.0",
@@ -14,6 +14,7 @@ dependencies = [
     "rapidfuzz>=3.9.0",
     "Jinja2>=3.1.0",
     "openpyxl>=3.1.0",
+    "nba_api>=1.4.0",
 ]
 
 [project.optional-dependencies]

@@ -98,3 +98,200 @@ Secondary:
 No positive CLV. If CLV is positive with a confidence interval excluding zero,
 continue paper trading for another 6 months with better data. Do not move to
 real money on the basis of this experiment alone.
+
+## Multi-sport amendment (2026-10-21)
+
+This amendment was recorded before any multi-sport paper bet settled. It adds
+NBA, soccer, and UFC sleeves without changing the existing tennis hypothesis or
+the original €1 stake.
+
+### Scope
+
+- Enabled sports: tennis (ATP/WTA), NBA, soccer, UFC.
+- Soccer leagues: EPL, La Liga, Bundesliga, Serie A, Ligue 1, UCL, MLS.
+  - EPL, La Liga, Bundesliga, Serie A, Ligue 1 and UCL use the soccer model.
+  - MLS is baseline favorite/underdog only until it has a model.
+- Later sports (WNBA, NFL, MLB, NHL, NCAAF/CBB, boxing, cricket) are out of
+  scope for this amendment.
+
+### Capital and sleeves
+
+- Each sport+rule sleeve starts with €100 virtual capital.
+- Rules: `model`, `favorite`, `underdog`.
+- Tennis model sleeve is `tennis_elo`; tennis control bets migrated to
+  `tennis_favorite`.
+- Existing tennis bets were migrated, not reset.
+- Per-sleeve daily cap: 5 new bets.
+- Per-sleeve open exposure: 10% of sleeve bankroll.
+- Per-sleeve stop: do not place new bets below €50.
+- Soccer favorite/underdog use the two teams, not the draw. The model sleeve
+  may select a draw.
+
+### Models
+
+- **NBA `nba-elo-v1.0`**: Elo, K=20, home advantage 100, 25% season regression,
+  margin multiplier capped at 1.6. Logistic calibration. Data: `nba_api`
+  regular seasons 2015–16 onward.
+- **Soccer `soccer-elo-v1.0`**: per-league Elo, K=20, home advantage 65, 20%
+  season regression. Three-way multinomial calibration. Data:
+  football-data.co.uk top five leagues; openfootball UCL 2015–16 through
+  2025–26.
+- **UFC `ufc-elo-v1.0`**: fighter Elo, K=32, no home advantage. Logistic
+  calibration. Data: UFCStats/Greco1899 historical results.
+- Calibration training window 2015–2023; test window 2024–2026 where data
+  allows. Calibration is frozen after the initial build; Elo states refresh
+  daily.
+- Home/away is resolved from ESPN schedules. If a match cannot be matched, the
+  model pick is skipped rather than guessed. Favorite/underdog controls can
+  still run.
+
+### Market rules
+
+- Two-sided quotes only.
+- Global price range 0.10–0.90.
+- Global spread cap 5¢; NBA may use a 10¢ cap.
+- Per-sport volume and open-interest thresholds are configurable. Low-liquidity
+  markets are flagged.
+- Model entry requires `model − fair ≥ 5%` and positive EV after the Kalshi
+  taker fee.
+- Favorite/underdog entries are controls at the ask, with no edge requirement.
+- No parlays, live betting, or chasing.
+
+### Metrics and interpretation
+
+- Report CLV, ROI, Brier/log loss, calibration, and open exposure per sleeve and
+  per sport.
+- Primary verdict remains CLV; sport-level results are exploratory until each
+  sleeve has a meaningful settled sample.
+- Multiple sports and three rules increase multiple-testing risk. A single
+  hot sleeve is not evidence of skill.
+- The expectation is that simple public-data models trail sharp closing lines.
+
+## Data-quality remediation (2026-10-25)
+
+No model, threshold, stake, or universe changes were made.
+
+- The daily model refresh collided with the 06:00 local paper cycle, causing
+  repeated `git pull` failures from 2026-10-22 through 2026-10-24. Model state
+  was last updated 2026-10-21; all model states were refreshed on 2026-10-24
+  after the scheduler was moved off the quarter-hour cycle.
+- Closing-line capture for soccer and UFC was occurring after Kalshi had already
+  closed those markets. Fourteen soccer CLVs recorded at 0.50 were invalid and
+  were cleared. Soccer and UFC closing-line coverage is incomplete; CLV is
+  reported with its valid sample size, not as if all bets had a closing price.
+- Three finalized tennis markets resolved with Kalshi `scalar` settlement values
+  (0.25/0.75) rather than `yes`/`no`. Scalar settlement support was added and the
+  three bets were settled at their official settlement values.
+- The 196 results settled before remediation are retained. No ledger reset was
+  performed.
+- Future closing-line capture uses Kalshi's market `close_time` when it is
+  earlier than the event start, and rejects finalized or invalid quotes.
+
+## V2 research sleeves (2026-10-25)
+
+Two model-only sleeves were added alongside v1:
+
+- `soccer_v2_model` — €100
+- `tennis_v2_model` — €100
+
+V1 sleeves and the existing 199+ settled results remain unchanged. V2 is a
+separate research arm, not a replacement.
+
+### Models
+
+- **Soccer v2 `soccer-dc-v2.0`**: Poisson team attack/defense model with
+  time decay, home advantage, rest, and xG blend where available. Trained per
+  league on football-data.co.uk results; backtested on 2024–2026 closing odds.
+- **Tennis v2 `tennis-v2.0`**: logistic model using surface/overall Elo, rank,
+  recent win rate, rest, serve/return rolling stats, age, and height.
+  Backtested on 2024–2026 results with 2026 closing odds.
+
+### Backtest status
+
+- Soccer v2 log loss was approximately 1.00–1.03 versus market 0.96–0.98.
+  Simulated selection ROI was mixed and CLV was approximately −1.2 pp. It did
+  not beat the market and is not validated.
+- Tennis v2 Brier was 0.2130 versus market 0.2001 (v1 was 0.2168). Its 2026
+  selection backtest was negative. It is not validated.
+
+Because the performance gate failed, v2 is explicitly a paper research arm. It
+may be retired after 100 valid CLV observations if CLV is negative.
+
+### Rules
+
+- Same €1 stake and market filters as v1 initially.
+- Model-only: v1 favorite/underdog sleeves remain the controls.
+- No threshold tuning based on v2 results.
+- No changes to v1 models, stakes, or universe.
+
+## Automation reliability incident (2026-10-26)
+
+- macOS clamshell sleep suspended cron repeatedly, causing missed 12:00 and
+  18:00 UTC scans, closing windows, and settlement cycles.
+- A cycle interrupted during the sleep period left a stale `data/.cycle.lock`
+  with PID 95463; later cron runs were skipped until the restart cleared it.
+- Scheduler moved from cron to launchd agents with `RunAtLoad`/calendar
+  scheduling, stale-lock age checks, and catch-up scan logic.
+- Missing closing prices were backfilled from Kalshi candlesticks. All 281
+  settled bets now have a closing price; CLV coverage for settled bets is 100%.
+- No model, threshold, stake, or universe changes were made.
+
+The clamshell-sleep prevention setting still requires a user-run `sudo pmset`
+command; launchd and backfill mitigate but do not eliminate live-window loss
+while the lid is closed.
+
+## Sleeve review and prune (2026-10-28)
+
+Recorded **before** any configuration or code change. 339 settled bets.
+
+### Decision rule
+
+Retire a **rule** (pooled across all sports) when its pooled CLV 95% confidence
+interval excludes zero on the negative side. Apply the rule uniformly to every
+rule; do not select individual sleeves on their own noise.
+
+### Applied
+
+- `favorite`: pooled CLV **−5.0 pp**, CI95 [−9.6, −0.4] pp, n=106 → **retired**.
+  Consistent with the favorite-longshot bias: early favorite prices are inflated
+  and drift down, so favorite entries show negative CLV.
+- `model`: pooled CLV +1.7 pp, CI95 [−2.4, +5.8] pp, n=114 → **retained**.
+- `underdog`: pooled CLV +3.4 pp, CI95 [−1.3, +8.1] pp, n=105 → **retained**.
+
+Retired sleeves (frozen, history kept, no reset): `nba_favorite`,
+`tennis_favorite`, `ufc_favorite`.
+
+### Control
+
+`soccer_favorite` remains live as the permanent control. It is the strongest
+favorite sleeve and the most direct live test of the favorite-longshot
+hypothesis. This is the only sport that keeps the `favorite` rule.
+
+### v2 retirement (deviation)
+
+Both v2 sleeves are retired now, deviating from the 100-valid-CLV stop:
+
+- The v2 **entry gate** (backtest) already failed before launch — soccer log loss
+  ~1.00–1.03 vs market ~0.96–0.98 with ~−1.2 pp backtest CLV; tennis Brier 0.2130
+  vs market 0.2001 with negative selection ROI.
+- Live data agrees: `soccer_v2_model` CLV −4.2 pp (n=6), `tennis_v2_model`
+  CLV −2.2 pp (n=13).
+- Waiting for 100 CLV observations would take ~2 months for a strategy whose
+  independent backtest already failed.
+
+This is a deliberate, documented deviation, not a reaction to short-term P&L.
+v2 predictions and placements stop; the model build remains available to
+re-enable by config.
+
+### Evaluation horizons
+
+- **Underdog (near-term decisive test):** pooled CLV sd ≈ 24.6 pp. Detecting the
+  observed +3.4 pp with a CI clearing zero needs ~200 pooled CLV observations.
+  At ~15 underdog bets/day that is roughly 1–2 weeks.
+- **Model (long-horizon):** detecting +1.7 pp needs ~660 pooled observations
+  (~2 months).
+
+### Unchanged
+
+No model, threshold, stake, or universe changes. No new sports. Decisions remain
+CLV-first; ROI is not used for decisions.

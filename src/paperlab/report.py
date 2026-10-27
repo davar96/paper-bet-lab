@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -11,7 +11,7 @@ import pandas as pd
 from jinja2 import Template
 
 from .config import AppContext
-from .health import cycle_health
+from .health import cycle_health, model_health
 from .ledger import Ledger
 
 
@@ -26,7 +26,7 @@ HTML_TEMPLATE = Template(
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
            margin: 0; background: #f6f7f9; color: #1f2933; }
-    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
     h1 { margin: 0 0 6px; font-size: 28px; }
     h2 { margin-top: 32px; font-size: 18px; }
     .sub { color: #616e7c; margin-bottom: 24px; }
@@ -42,18 +42,22 @@ HTML_TEMPLATE = Template(
     .neg { color: #b42318; }
     .muted { color: #7b8794; }
     canvas { background: white; border: 1px solid #e4e7eb; border-radius: 10px; padding: 10px; }
+    .placeholder { background: white; border: 1px dashed #cbd2d9; border-radius: 10px;
+                   padding: 28px 16px; text-align: center; color: #7b8794; }
     code { background: #eef1f4; padding: 1px 5px; border-radius: 4px; }
     .banner { padding: 10px 14px; border-radius: 8px; margin: 0 0 18px; font-size: 14px; border: 1px solid transparent; }
     .banner.ok { background: #ecfdf3; border-color: #abefc6; color: #067647; }
     .banner.warn { background: #fffaeb; border-color: #fedf89; color: #b54708; }
     .banner.error { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 999px; background: #eef1f4;
+           color: #52606d; font-size: 11px; margin-left: 4px; }
   </style>
 </head>
 <body>
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated {{ generated_at }} · model {{ model_version }} · state {{ model_state_at or "unknown" }} · paper only, no real money.
+    Generated {{ generated_at }} · models {{ model_version }} · state {{ model_state_at or "unknown" }} · paper only, no real money.
   </div>
 
   {% if health %}
@@ -61,12 +65,18 @@ HTML_TEMPLATE = Template(
     <strong>{{ health.label }}</strong> — {{ health.message }}
   </div>
   {% endif %}
+  {% if model_health %}
+  <div class="banner {{ model_health.style }}">
+    <strong>{{ model_health.label }}</strong> — {{ model_health.message }}
+  </div>
+  {% endif %}
 
   <div class="grid">
-    <div class="card"><div class="label">Bankroll</div><div class="value">{{ "%.2f"|format(m.bankroll) }}</div></div>
+    <div class="card"><div class="label">Paper capital</div><div class="value">{{ "%.2f"|format(m.starting_bankroll) }}</div></div>
+    <div class="card"><div class="label">Paper bankroll</div><div class="value">{{ "%.2f"|format(m.bankroll) }}</div></div>
     <div class="card"><div class="label">Realized P&amp;L</div><div class="value {{ 'pos' if m.realized_pnl >= 0 else 'neg' }}">{{ "%+.2f"|format(m.realized_pnl) }}</div></div>
     <div class="card"><div class="label">ROI</div><div class="value">{{ "%+.1f"|format(m.roi * 100) }}%</div></div>
-    <div class="card"><div class="label">CLV</div><div class="value">{{ "%+.1f"|format(m.avg_clv * 100) }} pp</div></div>
+    <div class="card"><div class="label">CLV (n)</div><div class="value">{{ "%+.1f"|format(m.avg_clv * 100) }} pp <span class="tag">{{ m.clv_n }}</span></div></div>
     <div class="card"><div class="label">Settled</div><div class="value">{{ m.settled }}</div></div>
     <div class="card"><div class="label">Open</div><div class="value">{{ m.open_bets }}</div></div>
     <div class="card"><div class="label">Win rate</div><div class="value">{{ "%.1f"|format(m.win_rate * 100) }}%</div></div>
@@ -74,56 +84,69 @@ HTML_TEMPLATE = Template(
   </div>
 
   <h2>Bankroll</h2>
+  {% if has_chart %}
   <canvas id="bankroll" height="90"></canvas>
+  {% else %}
+  <div class="placeholder">No settled bets yet — the chart appears after the first settlement.</div>
+  {% endif %}
 
-  <h2>Strategies</h2>
+  <h2>Sleeves</h2>
   <table>
-    <thead><tr><th>Strategy</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV</th><th>Brier</th><th>Win rate</th></tr></thead>
+    <thead><tr><th>Sleeve</th><th>Sport / league</th><th>Rule</th><th>Bets</th><th>Staked</th><th>P&amp;L</th><th>ROI</th><th>CLV (n)</th><th>Brier</th><th>Win rate</th><th>Open</th></tr></thead>
     <tbody>
-    {% for row in by_strategy %}
+    {% for row in by_sleeve %}
       <tr>
-        <td>{{ row.strategy }}</td><td>{{ row.n }}</td><td>{{ "%.2f"|format(row.staked) }}</td>
+        <td><strong>{{ row.sleeve }}</strong>{% if row.retired %} <span class="tag">retired</span>{% endif %}</td>
+        <td>{{ row.sport }}{% if row.league and row.league != row.sport %} / {{ row.league }}{% endif %}</td>
+        <td>{{ row.rule }}</td>
+        <td>{{ row.n }}</td><td>{{ "%.2f"|format(row.staked) }}</td>
         <td class="{{ 'pos' if row.profit >= 0 else 'neg' }}">{{ "%+.2f"|format(row.profit) }}</td>
         <td>{{ "%+.1f"|format(row.roi * 100) }}%</td>
-        <td>{{ "%+.1f"|format(row.avg_clv * 100) }} pp</td>
+        <td>{{ "%+.1f"|format(row.avg_clv * 100) }} pp <span class="tag">{{ row.clv_n }}</span></td>
         <td>{{ "%.3f"|format(row.brier) if row.brier is not none else "-" }}</td>
         <td>{{ "%.1f"|format(row.win_rate * 100) }}%</td>
+        <td>{{ row.open_bets }}</td>
       </tr>
+    {% else %}
+      <tr><td colspan="11" class="muted">No sleeves yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  <p class="muted">CLV n counts valid closing prices. Missing or invalid closes are excluded; soccer and UFC coverage is currently incomplete.</p>
 
   <h2>Open bets</h2>
   <table>
-    <thead><tr><th>Start</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th></tr></thead>
+    <thead><tr><th>Start</th><th>Sport</th><th>Match</th><th>Sleeve</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th><th>Flags</th></tr></thead>
     <tbody>
     {% for bet in open_bets %}
       <tr>
-        <td>{{ bet.start_time or "-" }}</td><td>{{ bet.tour }}</td><td>{{ bet.title }}</td>
+        <td>{{ bet.start_time or "-" }}</td><td>{{ bet.sport or bet.tour }}</td><td>{{ bet.title }}</td>
+        <td>{{ bet.sleeve or bet.strategy }}</td>
         <td>{{ bet.player }}</td><td>{{ "%.3f"|format(bet.entry_price) }}</td>
         <td>{{ "%.3f"|format(bet.model_prob) }}</td><td>{{ "%.3f"|format(bet.fair_prob) }}</td>
         <td>{{ "%+.1f"|format(bet.edge * 100) }} pp</td><td>{{ "%.2f"|format(bet.stake) }}</td>
+        <td>{% if bet.flags %}<span class="tag">{{ bet.flags }}</span>{% endif %}</td>
       </tr>
     {% else %}
-      <tr><td colspan="9" class="muted">No open bets.</td></tr>
+      <tr><td colspan="11" class="muted">No open bets.</td></tr>
     {% endfor %}
     </tbody>
   </table>
 
   <h2>Recent settled</h2>
   <table>
-    <thead><tr><th>Settled</th><th>Tour</th><th>Match</th><th>Pick</th><th>Price</th><th>Close</th><th>CLV</th><th>Result</th><th>P&amp;L</th></tr></thead>
+    <thead><tr><th>Settled</th><th>Sport</th><th>Match</th><th>Sleeve</th><th>Pick</th><th>Price</th><th>Close</th><th>CLV</th><th>Result</th><th>P&amp;L</th></tr></thead>
     <tbody>
     {% for bet in recent %}
       <tr>
-        <td>{{ bet.settled_at or "-" }}</td><td>{{ bet.tour }}</td><td>{{ bet.title }}</td>
-        <td>{{ bet.player }}</td><td>{{ "%.3f"|format(bet.entry_price) }}</td>
+        <td>{{ bet.settled_at or "-" }}</td><td>{{ bet.sport or bet.tour }}</td><td>{{ bet.title }}</td>
+        <td>{{ bet.sleeve or bet.strategy }}</td><td>{{ bet.player }}</td><td>{{ "%.3f"|format(bet.entry_price) }}</td>
         <td>{{ "%.3f"|format(bet.closing_price) if bet.closing_price is not none else "-" }}</td>
         <td>{{ "%+.1f"|format(bet.clv * 100) if bet.clv is not none else "-" }}</td>
         <td>{{ bet.result }}</td><td class="{{ 'pos' if bet.profit and bet.profit >= 0 else 'neg' }}">{{ "%+.2f"|format(bet.profit or 0) }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="9" class="muted">No settled bets yet.</td></tr>
+      <tr><td colspan="10" class="muted">No settled bets yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -134,18 +157,21 @@ HTML_TEMPLATE = Template(
     <tbody>
     {% for row in calibration %}
       <tr><td>{{ row.bucket }}</td><td>{{ row.n }}</td><td>{{ "%.1f"|format(row.avg_prob * 100) }}%</td><td>{{ "%.1f"|format(row.observed * 100) }}%</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">No settled bets yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
 
-  <p class="muted">Data: Kalshi public market data, ESPN results, Sackmann archive. This is a research experiment, not betting advice.</p>
+  <p class="muted">Data: Kalshi public market data, ESPN schedules, Sackmann/tennis-data, football-data.co.uk, UFCStats. Research experiment, not betting advice.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% if has_chart %}
 <script>
 const labels = {{ chart_labels|safe }};
 const values = {{ chart_values|safe }};
 const ctx = document.getElementById('bankroll');
-if (ctx && window.Chart && labels.length) {
+if (ctx && window.Chart) {
   new Chart(ctx, {
     type: 'line',
     data: { labels: labels, datasets: [{ label: 'Paper bankroll', data: values,
@@ -154,10 +180,25 @@ if (ctx && window.Chart && labels.length) {
   });
 }
 </script>
+{% endif %}
 </body>
 </html>
 """
 )
+
+
+def _clean_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    records = frame.to_dict("records")
+    for record in records:
+        for key, value in record.items():
+            if value is None:
+                continue
+            try:
+                if pd.isna(value):
+                    record[key] = None
+            except (TypeError, ValueError):
+                continue
+    return records
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
@@ -183,12 +224,15 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
             "wins": 0,
             "losses": 0,
             "voids": 0,
+            "scalars": 0,
             "staked": 0.0,
             "payout": 0.0,
             "profit": 0.0,
             "roi": 0.0,
             "win_rate": 0.0,
             "avg_clv": 0.0,
+            "clv_n": 0,
+            "clv_coverage": 0.0,
             "clv_positive_pct": 0.0,
             "brier": None,
             "log_loss": None,
@@ -196,17 +240,18 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
         }
     decided = frame[frame["result"].isin(["yes", "no"])].copy()
     voided = frame[frame["result"] == "void"]
+    scalars = frame[frame["result"] == "scalar"]
     wins = int((decided["result"] == "yes").sum()) if not decided.empty else 0
     losses = int((decided["result"] == "no").sum()) if not decided.empty else 0
-    staked = float(frame["stake"].sum())
+    staked = float(frame["stake"].fillna(0).sum())
     payout = float(frame["payout"].fillna(0).sum())
     profit = float(frame["profit"].fillna(0).sum())
-    clv = frame["clv"].dropna().astype(float)
-    decided_probs = decided["model_prob"].astype(float).clip(0.001, 0.999)
-    outcomes = (decided["result"] == "yes").astype(float)
+    clv = frame["clv"].dropna().astype(float) if "clv" in frame else pd.Series(dtype=float)
     if not decided.empty:
+        decided_probs = decided["model_prob"].astype(float).clip(0.001, 0.999)
+        outcomes = (decided["result"] == "yes").astype(float)
         brier = float(np.mean((decided_probs - outcomes) ** 2))
-        log_loss = float(
+        log_loss_value = float(
             -np.mean(
                 outcomes * np.log(decided_probs)
                 + (1 - outcomes) * np.log(1 - decided_probs)
@@ -214,7 +259,7 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
         )
     else:
         brier = None
-        log_loss = None
+        log_loss_value = None
     ordered = frame.sort_values("settled_at")
     cumulative = ordered["profit"].fillna(0).cumsum()
     running_max = cumulative.cummax()
@@ -225,27 +270,61 @@ def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
         "wins": wins,
         "losses": losses,
         "voids": int(len(voided)),
+        "scalars": int(len(scalars)),
         "staked": round(staked, 2),
         "payout": round(payout, 2),
         "profit": round(profit, 2),
         "roi": profit / staked if staked else 0.0,
         "win_rate": wins / (wins + losses) if wins + losses else 0.0,
         "avg_clv": float(clv.mean()) if len(clv) else 0.0,
+        "clv_n": int(len(clv)),
+        "clv_coverage": float(len(clv) / len(frame)) if len(frame) else 0.0,
         "clv_positive_pct": float((clv > 0).mean()) if len(clv) else 0.0,
         "brier": brier,
-        "log_loss": log_loss,
+        "log_loss": log_loss_value,
         "max_drawdown": round(drawdown, 2),
     }
 
 
-def _by_strategy(settled: pd.DataFrame, config: AppContext) -> list[dict[str, Any]]:
-    if settled.empty:
-        return []
-    rows = []
-    for strategy, group in settled.groupby("strategy"):
-        metrics = _metrics_for(group, config)
-        metrics["strategy"] = strategy
-        rows.append(metrics)
+def _by_sleeve(
+    settled: pd.DataFrame,
+    sleeve_rows: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    metadata = {row["sleeve"]: row for row in (sleeve_rows or [])}
+    rows: list[dict[str, Any]] = []
+    if not settled.empty:
+        key = "sleeve" if "sleeve" in settled.columns else "strategy"
+        for sleeve, group in settled.groupby(key, dropna=False):
+            metrics = _metrics_for(group, None)  # type: ignore[arg-type]
+            meta = metadata.get(str(sleeve), {})
+            metrics.update(
+                {
+                    "sleeve": str(sleeve),
+                    "sport": meta.get("sport") or group.get("sport", pd.Series(["tennis"])).iloc[0],
+                    "league": meta.get("league") or group.get("league", pd.Series([""])).iloc[0],
+                    "rule": meta.get("rule") or group.get("rule", pd.Series([""])).iloc[0],
+                    "open_bets": meta.get("open_bets", 0),
+                    "retired": bool(meta.get("retired", False)),
+                }
+            )
+            rows.append(metrics)
+    if sleeve_rows:
+        known = {row["sleeve"] for row in rows}
+        for meta in sleeve_rows:
+            if meta["sleeve"] in known:
+                continue
+            rows.append(
+                {
+                    **_metrics_for(pd.DataFrame(), None),  # type: ignore[arg-type]
+                    "sleeve": meta["sleeve"],
+                    "sport": meta.get("sport", ""),
+                    "league": meta.get("league", ""),
+                    "rule": meta.get("rule", ""),
+                    "open_bets": meta.get("open_bets", 0),
+                    "retired": bool(meta.get("retired", False)),
+                }
+            )
+    rows.sort(key=lambda row: row["sleeve"])
     return rows
 
 
@@ -277,24 +356,55 @@ def _calibration(settled: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def _model_state_at(ctx: AppContext) -> str | None:
+    latest: str | None = None
+    candidates = [
+        ctx.model_dir / "elo_state.json",
+        ctx.sport_model_dir("nba") / "state.json",
+        ctx.sport_model_dir("ufc") / "state.json",
+        *sorted(ctx.sport_model_dir("soccer").glob("*/state.json")),
+        *sorted(ctx.sport_model_dir("soccer_v2").glob("*/state.json")),
+        ctx.sport_model_dir("tennis_v2") / "model.json",
+    ]
+    for path in candidates:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        generated = (
+            payload.get("generated_at")
+            or payload.get("state_refreshed_at")
+            or payload.get("trained_at")
+        )
+        if generated and (latest is None or generated > latest):
+            latest = generated
+    return latest
+
+
 def build_report(
     bets: list[dict[str, Any]],
     ctx: AppContext,
     model_version: str,
     bankroll: float,
     health: dict[str, Any] | None = None,
+    sleeve_rows: list[dict[str, Any]] | None = None,
+    starting_bankroll: float | None = None,
 ) -> tuple[dict[str, Any], str]:
     frame = pd.DataFrame(bets)
     settled = _settled_frame(bets)
     all_metrics = _metrics_for(settled, ctx)
-    open_frame = frame[frame["status"] == "open"].copy() if not frame.empty else frame
-    open_bets = (
-        open_frame.sort_values("start_time").to_dict("records")
-        if not open_frame.empty
-        else []
-    )
+    if frame.empty:
+        open_frame = frame
+        open_bets: list[dict[str, Any]] = []
+    else:
+        open_frame = frame[frame["status"] == "open"].copy()
+        open_bets = (
+            _clean_records(open_frame.sort_values("start_time"))
+            if not open_frame.empty
+            else []
+        )
     recent = (
-        settled.sort_values("settled_at", ascending=False).head(20).to_dict("records")
+        _clean_records(settled.sort_values("settled_at", ascending=False).head(20))
         if not settled.empty
         else []
     )
@@ -303,72 +413,77 @@ def build_report(
     chart_values: list[float] = []
     if not ordered.empty:
         cumulative = ordered["profit"].fillna(0).cumsum()
-        bankroll_curve = ctx.config.bankroll.starting + cumulative
+        start = starting_bankroll
+        if start is None:
+            start = bankroll - all_metrics["profit"]
+        bankroll_curve = start + cumulative
         chart_labels = [
             str(value)[:16] if value else "" for value in ordered["settled_at"]
         ]
         chart_values = [round(float(value), 2) for value in bankroll_curve]
 
-    model_state_at = None
-    try:
-        state_payload = json.loads(
-            (ctx.model_dir / "elo_state.json").read_text(encoding="utf-8")
-        )
-        model_state_at = state_payload.get("generated_at")
-    except (OSError, ValueError):
-        model_state_at = None
-
+    by_sleeve = _by_sleeve(settled, sleeve_rows)
     metrics = {
         **all_metrics,
+        "starting_bankroll": round(
+            starting_bankroll
+            if starting_bankroll is not None
+            else bankroll - all_metrics["profit"],
+            2,
+        ),
         "bankroll": round(bankroll, 2),
         "realized_pnl": all_metrics["profit"],
         "open_bets": int(len(open_bets)),
-        "open_exposure": round(float(open_frame["stake"].sum()) if not open_frame.empty else 0.0, 2),
+        "open_exposure": round(
+            float(open_frame["stake"].sum()) if not open_frame.empty else 0.0, 2
+        ),
     }
     context = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "model_version": model_version,
-        "model_state_at": model_state_at,
+        "model_state_at": _model_state_at(ctx),
         "m": metrics,
-        "by_strategy": _by_strategy(settled, ctx),
+        "by_sleeve": by_sleeve,
         "open_bets": open_bets,
         "recent": recent,
         "calibration": _calibration(settled),
         "chart_labels": json.dumps(chart_labels),
         "chart_values": json.dumps(chart_values),
+        "has_chart": bool(chart_labels),
         "health": health,
+        "model_health": model_health(ctx),
     }
-    return metrics, HTML_TEMPLATE.render(**context)
+    html = HTML_TEMPLATE.render(**context)
+    html = re.sub(r"[ \t]+\n", "\n", html)
+    return metrics, html
 
 
-def _markdown(metrics: dict[str, Any], by_strategy: list[dict[str, Any]]) -> str:
+def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
     lines = [
         "# Paper Bet Lab",
         "",
-        f"- Bankroll: {metrics['bankroll']:.2f}",
+        f"- Paper capital: {metrics['starting_bankroll']:.2f}",
+        f"- Paper bankroll: {metrics['bankroll']:.2f}",
         f"- Realized P&L: {metrics['profit']:+.2f}",
         f"- ROI: {metrics['roi'] * 100:+.1f}%",
-        f"- CLV: {metrics['avg_clv'] * 100:+.1f} pp",
+        f"- CLV: {metrics['avg_clv'] * 100:+.1f} pp (n={metrics['clv_n']})",
         f"- Settled: {metrics['settled']}",
         f"- Open: {metrics['open_bets']}",
         f"- Win rate: {metrics['win_rate'] * 100:.1f}%",
         f"- Brier: {metrics['brier']:.3f}" if metrics["brier"] is not None else "- Brier: n/a",
         "",
-        "## Strategies",
+        "## Sleeves",
         "",
-        "| Strategy | Bets | Staked | P&L | ROI | CLV | Brier |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Sleeve | Sport | League | Rule | Settled | Open | Staked | P&L | ROI | CLV (n) | Brier |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for row in by_strategy:
+    for row in by_sleeve:
+        brier = f"{row['brier']:.3f}" if row["brier"] is not None else "n/a"
+        label = f"{row['sleeve']} (retired)" if row.get("retired") else row["sleeve"]
         lines.append(
-            f"| {row['strategy']} | {row['n']} | {row['staked']:.2f} | "
-            f"{row['profit']:+.2f} | {row['roi'] * 100:+.1f}% | "
-            f"{row['avg_clv'] * 100:+.1f} pp | "
-            f"{row['brier']:.3f} |"
-            if row["brier"] is not None
-            else f"| {row['strategy']} | {row['n']} | {row['staked']:.2f} | "
-            f"{row['profit']:+.2f} | {row['roi'] * 100:+.1f}% | "
-            f"{row['avg_clv'] * 100:+.1f} pp | n/a |"
+            f"| {label} | {row['sport']} | {row['league']} | {row['rule']} | "
+            f"{row['n']} | {row['open_bets']} | {row['staked']:.2f} | {row['profit']:+.2f} | "
+            f"{row['roi'] * 100:+.1f}% | {row['avg_clv'] * 100:+.1f} pp ({row['clv_n']}) | {brier} |"
         )
     lines.extend(
         [
@@ -387,17 +502,21 @@ def write_reports(
 ) -> dict[str, Any]:
     bets = ledger.all_bets()
     health = health or cycle_health(ledger.last_cycle())
+    sleeve_rows = ledger.sleeve_rows()
+    starting = sum(float(row["starting"]) for row in sleeve_rows)
     metrics, html = build_report(
         bets,
         ctx,
         model_version,
         bankroll=ledger.current_bankroll(),
         health=health,
+        sleeve_rows=sleeve_rows,
+        starting_bankroll=starting,
     )
     ctx.reports_dir.mkdir(parents=True, exist_ok=True)
     (ctx.reports_dir / "latest.html").write_text(html, encoding="utf-8")
-    by_strategy = _by_strategy(_settled_frame(bets), ctx)
-    markdown = _markdown(metrics, by_strategy)
+    by_sleeve = _by_sleeve(_settled_frame(bets), sleeve_rows)
+    markdown = _markdown(metrics, by_sleeve)
     (ctx.reports_dir / "latest.md").write_text(markdown, encoding="utf-8")
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     (ctx.reports_dir / "daily" / f"{today}.md").write_text(

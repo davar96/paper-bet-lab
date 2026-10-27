@@ -22,6 +22,8 @@ def raw_market(player: str, ticker: str) -> dict:
         "status": "active",
         "result": "",
         "occurrence_datetime": "2026-10-21T21:10:00Z",
+        "close_time": "2026-10-21T21:00:00Z",
+        "settlement_value_dollars": "0.2500",
         "rules_primary": (
             "If Alice wins the Alice vs Bob professional tennis match "
             "in the 2026 ATP Lyon Round Of 16 after a ball has been played, "
@@ -38,6 +40,8 @@ def test_parse_market() -> None:
     assert market.mid == 0.51
     assert market.volume == 1000
     assert market.start_time == datetime(2026, 10, 21, 21, 10, tzinfo=timezone.utc)
+    assert market.close_time == datetime(2026, 10, 21, 21, 0, tzinfo=timezone.utc)
+    assert market.settlement_value == 0.25
 
 
 def test_group_markets() -> None:
@@ -54,6 +58,33 @@ def test_group_markets() -> None:
 def test_ignore_extra_markets() -> None:
     events = _events_from_markets(
         [raw_market("Alice", "A"), raw_market("Bob", "B"), raw_market("Carol", "C")],
+        tour="atp",
+        series_ticker="KXATPMATCH",
+    )
+    assert events == []
+
+
+def test_group_three_way_markets() -> None:
+    tie = raw_market("Tie", "TIE")
+    tie["title"] = "Tie is the result"
+    events = _events_from_markets(
+        [raw_market("Alice", "A"), raw_market("Bob", "B"), tie],
+        tour="epl",
+        series_ticker="KXEPLGAME",
+        sport="soccer",
+        league="epl",
+        allow_draw=True,
+    )
+    assert len(events) == 1
+    assert events[0].sport == "soccer"
+    assert events[0].draw_outcome == "Tie"
+    assert len(events[0].markets) == 3
+
+
+def test_two_way_rejects_three_way_markets() -> None:
+    tie = raw_market("Tie", "TIE")
+    events = _events_from_markets(
+        [raw_market("Alice", "A"), raw_market("Bob", "B"), tie],
         tour="atp",
         series_ticker="KXATPMATCH",
     )

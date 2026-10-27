@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .config import AppContext
-from .health import cycle_health
+from .health import cycle_health, model_health
 from .ledger import Ledger
 from .report import build_report
 
@@ -35,12 +35,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _ledger_payload(self) -> tuple[Ledger, dict[str, Any], dict[str, Any], str]:
         ledger = Ledger(self.ctx)
         health = cycle_health(ledger.last_cycle())
+        sleeves = ledger.sleeve_rows()
         metrics, html = build_report(
             ledger.all_bets(),
             self.ctx,
-            self.ctx.config.model.version,
+            "multi-sport",
             bankroll=ledger.current_bankroll(),
             health=health,
+            sleeve_rows=sleeves,
+            starting_bankroll=sum(float(row["starting"]) for row in sleeves),
         )
         return ledger, health, metrics, html
 
@@ -55,6 +58,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 payload = {
                     "ok": True,
                     "health": health,
+                    "model_health": model_health(self.ctx),
                     "bankroll": round(ledger.current_bankroll(), 2),
                     "open_bets": len(ledger.open_bets()),
                 }
@@ -66,7 +70,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 payload = {
                     "ok": True,
                     "health": health,
+                    "model_health": model_health(self.ctx),
                     "metrics": metrics,
+                    "sleeves": ledger.sleeve_rows(),
                     "open_bets": [dict(row) for row in ledger.open_bets()],
                     "last_cycle": ledger.last_cycle(),
                 }

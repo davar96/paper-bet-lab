@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -69,7 +70,18 @@ class NameResolver:
         return None
 
 
-def download_tennisdata(ctx: AppContext, force: bool = False) -> list[Path]:
+def _fresh(path: Path, max_age_hours: float) -> bool:
+    if not path.exists() or path.stat().st_size <= 0:
+        return False
+    age = datetime.now().timestamp() - path.stat().st_mtime
+    return age <= max_age_hours * 3600
+
+
+def download_tennisdata(
+    ctx: AppContext,
+    force: bool = False,
+    max_age_hours: float = 12.0,
+) -> list[Path]:
     target_dir = ctx.raw_dir / "tennisdata"
     target_dir.mkdir(parents=True, exist_ok=True)
     with httpx.Client(
@@ -105,7 +117,7 @@ def download_tennisdata(ctx: AppContext, force: bool = False) -> list[Path]:
                     print(f"skip tennis-data {tour} {year}: link not found")
                     continue
                 path = target_dir / f"{tour}_{year}.xlsx"
-                if path.exists() and path.stat().st_size > 0 and not force:
+                if not force and _fresh(path, max_age_hours):
                     downloaded.append(path)
                     continue
                 response = client.get(urljoin(ctx.config.data.tennisdata_url, href))

@@ -62,3 +62,10 @@ def test_build_report(ctx) -> None:
     assert metrics["settled"] == 2
     assert "Paper Bet Lab" in html
     assert "model" in html
+
+
+def test_empty_chart_placeholder(ctx) -> None:
+    metrics, html = build_report([], ctx, "test", bankroll=100.0)
+    assert metrics["settled"] == 0
+    assert "No settled bets yet — the chart appears after the first settlement." in html
+    assert "<canvas id=\"bankroll\"" not in html

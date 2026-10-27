@@ -4,6 +4,20 @@ bankroll:
   stake: 1.0
   stop_below: 50.0
 
+sleeves:
+  starting: 100.0
+  rules:
+    - model
+    - underdog
+  extra_sleeves: []
+  retired_sleeves:
+    - nba_favorite
+    - tennis_favorite
+    - ufc_favorite
+    - soccer_v2_model
+    - tennis_v2_model
+  stop_below: 50.0
+
 strategy:
   min_edge: 0.05
   min_ev: 0.03
@@ -25,6 +39,55 @@ tennis:
   series:
     atp: KXATPMATCH
     wta: KXWTAMATCH
+
+sports:
+  tennis:
+    model: tennis
+    series:
+      atp: KXATPMATCH
+      wta: KXWTAMATCH
+  nba:
+    model: nba
+    series:
+      nba: KXNBAGAME
+    espn:
+      nba: basketball/nba
+    min_volume: 0
+    min_open_interest: 0
+    max_spread: 0.10
+  soccer:
+    model: soccer
+    draw_market: true
+    rules:
+      - model
+      - favorite
+      - underdog
+    series:
+      epl: KXEPLGAME
+      laliga: KXLALIGAGAME
+      bundesliga: KXBUNDESLIGAGAME
+      seriea: KXSERIEAGAME
+      ligue1: KXLIGUE1GAME
+      mls: KXMLSGAME
+      ucl: KXUCLGAME
+    espn:
+      epl: soccer/eng.1
+      laliga: soccer/esp.1
+      bundesliga: soccer/ger.1
+      seriea: soccer/ita.1
+      ligue1: soccer/fra.1
+      mls: soccer/usa.1
+      ucl: soccer/uefa.champions
+    min_volume: 0
+    min_open_interest: 0
+    max_spread: 0.05
+  ufc:
+    model: ufc
+    series:
+      ufc: KXUFCFIGHT
+    min_volume: 0
+    min_open_interest: 0
+    max_spread: 0.05
 
 data:
   kalshi_base_url: https://api.elections.kalshi.com/trade-api/v2

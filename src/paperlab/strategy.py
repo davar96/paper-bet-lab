@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Mapping
 
-from .config import Config
+from .config import Config, SportConfig
 from .kalshi import Event, Market
-from .model import TennisModel
+from .model import ModelPrediction, TennisModel
 from .surfaces import infer_surface
 
 
@@ -33,42 +34,145 @@ class Pick:
     ev: float
     stake: float
     model_version: str
+    sport: str = "tennis"
+    league: str | None = None
+    sleeve: str = "tennis_elo"
+    rule: str = "model"
+    outcome: str | None = None
+    home_team: str | None = None
+    away_team: str | None = None
+    flags: str = ""
+
+
+def sleeve_for(sport: str, rule: str) -> str:
+    if sport == "tennis" and rule == "model":
+        return "tennis_elo"
+    return f"{sport}_{rule}"
 
 
 def fair_probabilities(event: Event) -> dict[str, float] | None:
-    if len(event.markets) != 2:
+    markets = event.markets
+    if len(markets) not in {2, 3}:
         return None
-    first, second = event.markets
-    first_mid = first.mid
-    second_mid = second.mid
-    if first_mid is None or second_mid is None:
+    mids = [market.mid for market in markets]
+    if any(value is None for value in mids):
         return None
-    first_fair = (first_mid + (1.0 - second_mid)) / 2.0
-    first_fair = min(max(first_fair, 0.01), 0.99)
-    return {first.player: first_fair, second.player: 1.0 - first_fair}
+    values = [float(value) for value in mids if value is not None]
+    if len(values) == 2:
+        first_fair = (values[0] + (1.0 - values[1])) / 2.0
+        first_fair = min(max(first_fair, 0.01), 0.99)
+        return {
+            markets[0].player: first_fair,
+            markets[1].player: 1.0 - first_fair,
+        }
+    total = sum(values)
+    if total <= 0:
+        return None
+    normalized = [value / total for value in values]
+    return {
+        market.player: probability
+        for market, probability in zip(markets, normalized)
+    }
+
+
+def _limits(event: Event, config: Config) -> tuple[SportConfig | None, dict[str, float]]:
+    sport = config.sports.get(event.sport)
+    values = {
+        "min_volume": config.strategy.min_volume,
+        "min_open_interest": config.strategy.min_open_interest,
+        "max_spread": config.strategy.max_spread,
+        "min_price": config.strategy.min_price,
+        "max_price": config.strategy.max_price,
+    }
+    if sport is not None:
+        for key in values:
+            override = getattr(sport, key)
+            if override is not None:
+                values[key] = float(override)
+    return sport, values
 
 
 def _passes_market_filters(
     market: Market,
     config: Config,
     entry_price: float,
+    limits: dict[str, float],
 ) -> bool:
-    if market.spread is None or market.spread > config.strategy.max_spread:
+    if market.spread is None or market.spread > limits["max_spread"]:
         return False
-    if market.volume < config.strategy.min_volume:
+    if market.volume < limits["min_volume"]:
         return False
-    if market.open_interest < config.strategy.min_open_interest:
+    if market.open_interest < limits["min_open_interest"]:
         return False
-    if not (config.strategy.min_price <= entry_price <= config.strategy.max_price):
+    if not (limits["min_price"] <= entry_price <= limits["max_price"]):
         return False
     return True
 
 
-def _ev(
+def _event_flags(market: Market) -> str:
+    flags: list[str] = []
+    if market.volume < 500 or market.open_interest < 100:
+        flags.append("low_liquidity")
+    return ",".join(flags)
+
+
+def _can_start(event: Event, config: Config) -> bool:
+    if event.start_time is None:
+        return True
+    minutes = (
+        event.start_time - datetime.now(timezone.utc)
+    ).total_seconds() / 60.0
+    return minutes >= config.strategy.min_minutes_to_start
+
+
+def _base_pick(
+    event: Event,
+    market: Market,
+    *,
+    config: Config,
+    rule: str,
+    model_version: str,
+    fair_prob: float,
     model_prob: float,
-    entry_price: float,
-    fee_fraction: float,
-) -> float:
+    edge: float,
+    ev: float,
+    strategy: str,
+    sleeve: str | None = None,
+) -> Pick:
+    entry_price = float(market.yes_ask or 0.0)
+    fee_fraction = FEE_RATE * (1.0 - entry_price)
+    return Pick(
+        strategy=strategy,
+        event_ticker=event.event_ticker,
+        series_ticker=event.series_ticker,
+        tour=event.tour,
+        title=event.title,
+        tournament=event.tournament or event.league,
+        surface=infer_surface(event.tournament) if event.sport == "tennis" else None,
+        start_time=event.start_time.isoformat() if event.start_time else None,
+        market_ticker=market.ticker,
+        player=market.player,
+        side="yes",
+        entry_price=entry_price,
+        entry_fee=config.bankroll.stake * fee_fraction,
+        fair_prob=fair_prob,
+        model_prob=model_prob,
+        edge=edge,
+        ev=ev,
+        stake=config.bankroll.stake,
+        model_version=model_version,
+        sport=event.sport,
+        league=event.league,
+        sleeve=sleeve or sleeve_for(event.sport, rule),
+        rule=rule,
+        outcome=market.player,
+        home_team=event.home_team,
+        away_team=event.away_team,
+        flags=_event_flags(market),
+    )
+
+
+def _ev(model_prob: float, entry_price: float, fee_fraction: float) -> float:
     return (
         model_prob * (1.0 / entry_price - 1.0)
         - (1.0 - model_prob)
@@ -76,71 +180,47 @@ def _ev(
     )
 
 
-def evaluate_event(
+def evaluate_model_event(
     event: Event,
-    model: TennisModel,
+    probabilities: Mapping[str, float],
     config: Config,
+    model_version: str,
+    sleeve: str | None = None,
 ) -> Pick | None:
-    if event.start_time is not None:
-        minutes = (
-            event.start_time - datetime.now(timezone.utc)
-        ).total_seconds() / 60.0
-        if minutes < config.strategy.min_minutes_to_start:
-            return None
+    if not _can_start(event, config):
+        return None
     fair = fair_probabilities(event)
     if fair is None:
         return None
-    first, second = event.markets
-    prediction = model.predict(first.player, second.player)
-    if prediction is None:
-        return None
-
-    first_resolved = model.resolve(first.player)
-    if first_resolved == prediction.player_a:
-        model_prob = {
-            first.player: prediction.probability_a,
-            second.player: prediction.probability_b,
-        }
-    else:
-        model_prob = {
-            first.player: prediction.probability_b,
-            second.player: prediction.probability_a,
-        }
-
+    _, limits = _limits(event, config)
     candidates: list[Pick] = []
     for market in event.markets:
         entry_price = market.yes_ask
         if entry_price is None or entry_price <= 0:
             continue
-        if not _passes_market_filters(market, config, entry_price):
+        if not _passes_market_filters(market, config, entry_price, limits):
             continue
-        probability = model_prob[market.player]
+        probability = float(probabilities.get(market.player, 0.0))
+        if not (0.0 < probability < 1.0):
+            continue
         edge = probability - fair[market.player]
         fee_fraction = FEE_RATE * (1.0 - entry_price)
         ev = _ev(probability, entry_price, fee_fraction)
         if edge < config.strategy.min_edge or ev < config.strategy.min_ev:
             continue
         candidates.append(
-            Pick(
-                strategy="model",
-                event_ticker=event.event_ticker,
-                series_ticker=event.series_ticker,
-                tour=event.tour,
-                title=event.title,
-                tournament=event.tournament,
-                surface=infer_surface(event.tournament),
-                start_time=event.start_time.isoformat() if event.start_time else None,
-                market_ticker=market.ticker,
-                player=market.player,
-                side="yes",
-                entry_price=entry_price,
-                entry_fee=config.bankroll.stake * fee_fraction,
+            _base_pick(
+                event,
+                market,
+                config=config,
+                rule="model",
+                model_version=model_version,
                 fair_prob=fair[market.player],
                 model_prob=probability,
                 edge=edge,
                 ev=ev,
-                stake=config.bankroll.stake,
-                model_version=model.version,
+                strategy="model",
+                sleeve=sleeve,
             )
         )
     if not candidates:
@@ -148,46 +228,75 @@ def evaluate_event(
     return max(candidates, key=lambda item: item.ev)
 
 
+def evaluate_event(
+    event: Event,
+    model: TennisModel,
+    config: Config,
+) -> Pick | None:
+    if len(event.markets) != 2:
+        return None
+    first, second = event.markets
+    prediction: ModelPrediction | None = model.predict(first.player, second.player)
+    if prediction is None:
+        return None
+    first_resolved = model.resolve(first.player)
+    if first_resolved == prediction.player_a:
+        probabilities = {
+            first.player: prediction.probability_a,
+            second.player: prediction.probability_b,
+        }
+    else:
+        probabilities = {
+            first.player: prediction.probability_b,
+            second.player: prediction.probability_a,
+        }
+    return evaluate_model_event(event, probabilities, config, model.version)
+
+
+def build_rule_pick(
+    event: Event,
+    rule: str,
+    config: Config,
+    model_version: str,
+) -> Pick | None:
+    if rule not in {"favorite", "underdog"} or not _can_start(event, config):
+        return None
+    fair = fair_probabilities(event)
+    if fair is None:
+        return None
+    candidates = dict(fair)
+    draw = event.draw_outcome
+    if event.sport == "soccer" and draw in candidates and len(candidates) > 2:
+        candidates.pop(draw)
+    target = (
+        max(candidates, key=candidates.get)
+        if rule == "favorite"
+        else min(candidates, key=candidates.get)
+    )
+    market = next(item for item in event.markets if item.player == target)
+    entry_price = market.yes_ask
+    if entry_price is None or entry_price <= 0:
+        return None
+    _, limits = _limits(event, config)
+    if not _passes_market_filters(market, config, entry_price, limits):
+        return None
+    return _base_pick(
+        event,
+        market,
+        config=config,
+        rule=rule,
+        model_version=model_version,
+        fair_prob=fair[market.player],
+        model_prob=fair[market.player],
+        edge=0.0,
+        ev=0.0,
+        strategy="control",
+    )
+
+
 def build_control_pick(
     event: Event,
     config: Config,
     model_version: str,
 ) -> Pick | None:
-    if event.start_time is not None:
-        minutes = (
-            event.start_time - datetime.now(timezone.utc)
-        ).total_seconds() / 60.0
-        if minutes < config.strategy.min_minutes_to_start:
-            return None
-    fair = fair_probabilities(event)
-    if fair is None:
-        return None
-    favorite = max(fair, key=fair.get)
-    market = next(item for item in event.markets if item.player == favorite)
-    entry_price = market.yes_ask
-    if entry_price is None or entry_price <= 0:
-        return None
-    if not _passes_market_filters(market, config, entry_price):
-        return None
-    fee_fraction = FEE_RATE * (1.0 - entry_price)
-    return Pick(
-        strategy="control",
-        event_ticker=event.event_ticker,
-        series_ticker=event.series_ticker,
-        tour=event.tour,
-        title=event.title,
-        tournament=event.tournament,
-        surface=infer_surface(event.tournament),
-        start_time=event.start_time.isoformat() if event.start_time else None,
-        market_ticker=market.ticker,
-        player=market.player,
-        side="yes",
-        entry_price=entry_price,
-        entry_fee=config.bankroll.stake * fee_fraction,
-        fair_prob=fair[market.player],
-        model_prob=fair[market.player],
-        edge=0.0,
-        ev=0.0,
-        stake=config.bankroll.stake,
-        model_version=model_version,
-    )
+    return build_rule_pick(event, "favorite", config, model_version)

@@ -17,7 +17,7 @@ cat >> "$TMP" <<EOF
 
 # Paper Bet Lab local autopilot
 */15 * * * * $REPO/scripts/local_cycle.sh >> $REPO/data/logs/cycle.log 2>&1
-0 2 * * 0 $REPO/scripts/local_model_refresh.sh >> $REPO/data/logs/model.log 2>&1
+7 6 * * * $REPO/scripts/local_model_refresh.sh >> $REPO/data/logs/model.log 2>&1
 */5 * * * * $REPO/scripts/dashboard_watchdog.sh >> $REPO/data/logs/dashboard.log 2>&1
 @reboot $REPO/scripts/dashboard_watchdog.sh >> $REPO/data/logs/dashboard.log 2>&1
 EOF
