@@ -336,3 +336,52 @@ universe change.
 The daily model refresh no longer trains `soccer_v2` or `tennis_v2`. The model
 functions, registry dispatch, and `extra_sleeves` wiring remain, so re-enabling
 is one config entry plus restoring the two build calls in `cmd_build_models`.
+
+## Gate correction and metric validation (2026-10-28, later)
+
+Recorded **before** the gate fires.
+
+### Correction: the primary gate must be event-clustered
+
+The gate written above pooled `model` and `underdog` bets at the bet level.
+That is mis-specified: the two rules bet the **same event 34% of the time**
+(44 of 128 events), so bet-level errors understate the variance.
+
+| basis | n | mean net edge | CI95 | half-width |
+|---|---:|---:|---|---:|
+| bet-level (original gate) | 206 bets | +8.2% | [-3.8%, +20.1%] | 12.0 pp |
+| **event-clustered (corrected)** | **145 events** | **+11.4%** | **[-3.2%, +26.0%]** | 14.6 pp |
+
+The primary gate is now: **pooled model+underdog net edge, clustered by event,
+CI95 lower bound > 0.** Requirement: ~234 events (have 145). The control gate is
+unchanged in form: `soccer_favorite` clustered net edge, CI95 upper bound < 0.
+
+This is a correction of a mis-specified estimator made pre-outcome, not a change
+of goalposts.
+
+### Validation: CLV is a sound edge proxy
+
+The whole lab rests on the assumption that the closing line is a better
+probability estimate than the entry line. Verified on settled predictions:
+
+    paperlab validate-clv
+
+- n = 424, entry-line Brier **0.1821**, closing-line Brier **0.1426**
+- entry-line log loss 0.5402, closing-line log loss 0.4379
+
+The closing line is materially better calibrated, so positive CLV indicates a
+genuinely better-than-market entry. Recorded as standing evidence.
+
+### Close-capture audit
+
+`paperlab audit-closes` flags bets whose closing price was captured at or after
+the event start. Four such captures were found and re-backfilled from Kalshi
+candles at the intended close window; zero remain. Settled-bet CLV coverage
+stayed at 100%.
+
+### Alerting
+
+A `com.paperbetlab.alert` launchd agent runs every 15 minutes, independent of
+the cycle, and raises a macOS notification when the cycle is delayed, stale, or
+failed (rate-limited to one per state per hour). It cannot fire while the Mac is
+asleep; the `sudo pmset -c disablesleep 1` fix remains outstanding.

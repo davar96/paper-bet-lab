@@ -87,6 +87,14 @@ Backfill closing prices for events whose live close window was missed:
 paperlab backfill-closing --days 10
 ```
 
+Audit closing captures and validate the CLV framework:
+
+```bash
+paperlab audit-closes          # flag closes captured at/after event start
+paperlab audit-closes --fix    # clear and re-fetch them from Kalshi candles
+paperlab validate-clv          # closing line vs entry line calibration
+```
+
 Capture closing prices and settle later:
 
 ```bash
@@ -223,6 +231,7 @@ Agents:
 - `com.paperbetlab.cycle` — every 15 minutes; close, settle, and scan.
 - `com.paperbetlab.model` — daily at 06:07; refresh all models with frozen calibration.
 - `com.paperbetlab.dashboard` — every 5 minutes and at load; keep the dashboard alive.
+- `com.paperbetlab.alert` — every 15 minutes; notify when the cycle is delayed, stale, or failed. Independent of the cycle, so it still fires when the cycle is stuck.
 
 The old cron installer remains available as a fallback:
 

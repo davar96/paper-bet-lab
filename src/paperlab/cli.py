@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -296,6 +298,82 @@ def cmd_backfill_closing(ctx: AppContext, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit_closes(ctx: AppContext, args: argparse.Namespace) -> int:
+    with Ledger(ctx) as ledger:
+        late = ledger.late_closes(grace_minutes=args.grace)
+        if not args.fix:
+            for row in late:
+                print(
+                    f"{row['id']:>5} {row['sleeve']:<18} "
+                    f"start={row['start_time']} close_at={row['closing_at']} "
+                    f"price={row['closing_price']} clv={row['clv']}"
+                )
+            print({"flagged": len(late), "fixed": False})
+            return 0
+        tickers = sorted({str(row["market_ticker"]) for row in late})
+        for ticker in tickers:
+            ledger.clear_closing(ticker)
+    result = backfill_missing_closing(ctx, days=args.days, tickers=tickers)
+    with Ledger(ctx) as ledger:
+        remaining = ledger.late_closes(grace_minutes=args.grace)
+    print(
+        {
+            "flagged": len(late),
+            "cleared": len(tickers),
+            "rebackfilled": result,
+            "remaining_late": len(remaining),
+            "fixed": True,
+        }
+    )
+    return 0
+
+
+def cmd_validate_clv(ctx: AppContext, args: argparse.Namespace) -> int:
+    with Ledger(ctx) as ledger:
+        rows = [
+            row
+            for row in ledger.all_predictions()
+            if row.get("closing_price") is not None
+            and row.get("entry_price") is not None
+            and row.get("result") in {"yes", "no"}
+        ]
+    if not rows:
+        print({"n": 0, "message": "no settled predictions with a close"})
+        return 0
+    outcomes = [1.0 if row["result"] == "yes" else 0.0 for row in rows]
+    entry = [float(row["entry_price"]) for row in rows]
+    close = [float(row["closing_price"]) for row in rows]
+
+    def brier(values: list[float]) -> float:
+        return sum((v - y) ** 2 for v, y in zip(values, outcomes)) / len(rows)
+
+    def log_loss(values: list[float]) -> float:
+        total = 0.0
+        for v, y in zip(values, outcomes):
+            p = min(max(v, 0.001), 0.999)
+            total += -(y * math.log(p) + (1 - y) * math.log(1 - p))
+        return total / len(rows)
+
+    entry_brier, close_brier = brier(entry), brier(close)
+    entry_ll, close_ll = log_loss(entry), log_loss(close)
+    print(
+        {
+            "n": len(rows),
+            "entry_brier": round(entry_brier, 4),
+            "close_brier": round(close_brier, 4),
+            "entry_log_loss": round(entry_ll, 4),
+            "close_log_loss": round(close_ll, 4),
+            "close_better": close_brier < entry_brier,
+            "message": (
+                "closing line is better calibrated; CLV is a valid edge proxy"
+                if close_brier < entry_brier
+                else "closing line is NOT better calibrated; CLV is questionable"
+            ),
+        }
+    )
+    return 0
+
+
 def cmd_history(ctx: AppContext, args: argparse.Namespace) -> int:
     download_series_history(
         ctx,
@@ -329,6 +407,61 @@ def cmd_health(ctx: AppContext) -> int:
             "last_cycle": ledger.last_cycle(),
         }
     print(json.dumps(payload, indent=2, default=str))
+    return 0
+
+
+def _macos_notify(title: str, message: str) -> bool:
+    try:
+        result = subprocess.run(
+            [
+                "osascript",
+                "-e",
+                f"display notification {json.dumps(message)} "
+                f"with title {json.dumps(title)}",
+            ],
+            check=False,
+            timeout=10,
+            capture_output=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
+def cmd_alert_check(ctx: AppContext, args: argparse.Namespace) -> int:
+    with Ledger(ctx) as ledger:
+        health = cycle_health(ledger.last_cycle())
+    status = str(health.get("status"))
+    if status not in {"delayed", "stale", "error"}:
+        print(json.dumps({"status": status, "alerted": False}))
+        return 0
+    state_path = ctx.root / "data" / ".alert.state"
+    now = datetime.now(timezone.utc)
+    last_at = None
+    last_status = None
+    try:
+        raw = json.loads(state_path.read_text(encoding="utf-8"))
+        last_status = raw.get("status")
+        last_at = datetime.fromisoformat(str(raw.get("at")))
+    except (OSError, ValueError, TypeError):
+        pass
+    if (
+        last_status == status
+        and last_at is not None
+        and (now - last_at).total_seconds() < args.cooldown_minutes * 60
+    ):
+        print(json.dumps({"status": status, "alerted": False, "reason": "cooldown"}))
+        return 0
+    message = f"{health.get('label')}: {health.get('message')}"
+    notified = _macos_notify("Paper Bet Lab", message) if args.notify else False
+    state_path.write_text(
+        json.dumps({"status": status, "at": now.isoformat()}), encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {"status": status, "alerted": True, "notified": notified, "message": message}
+        )
+    )
     return 0
 
 
@@ -426,6 +559,15 @@ def build_parser() -> argparse.ArgumentParser:
         "backfill-closing", help="Backfill missing closing prices from Kalshi candles"
     )
     backfill.add_argument("--days", type=int, default=14)
+    audit = subparsers.add_parser(
+        "audit-closes", help="Find (and optionally re-fetch) late closing captures"
+    )
+    audit.add_argument("--fix", action="store_true", help="Clear and re-backfill")
+    audit.add_argument("--days", type=int, default=14)
+    audit.add_argument("--grace", type=float, default=0.5)
+    subparsers.add_parser(
+        "validate-clv", help="Check the closing line is better calibrated than entry"
+    )
     history = subparsers.add_parser(
         "history", help="Download settled Kalshi event/candlestick history"
     )
@@ -434,6 +576,11 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--interval", type=int, default=60, choices=[1, 60, 1440])
     subparsers.add_parser("status", help="Print bankroll and ledger status")
     subparsers.add_parser("health", help="Print scheduler health and last cycle")
+    alert = subparsers.add_parser(
+        "alert-check", help="Notify if the cycle is delayed, stale, or failed"
+    )
+    alert.add_argument("--notify", action="store_true", help="Send a macOS notification")
+    alert.add_argument("--cooldown-minutes", type=int, default=60)
     dashboard = subparsers.add_parser("dashboard", help="Serve the local dashboard")
     dashboard.add_argument("--host", default="127.0.0.1")
     dashboard.add_argument("--port", type=int, default=8765)
@@ -469,12 +616,18 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_report(ctx, args)
         if args.command == "backfill-closing":
             return cmd_backfill_closing(ctx, args)
+        if args.command == "audit-closes":
+            return cmd_audit_closes(ctx, args)
+        if args.command == "validate-clv":
+            return cmd_validate_clv(ctx, args)
         if args.command == "history":
             return cmd_history(ctx, args)
         if args.command == "status":
             return cmd_status(ctx)
         if args.command == "health":
             return cmd_health(ctx)
+        if args.command == "alert-check":
+            return cmd_alert_check(ctx, args)
         if args.command == "dashboard":
             return cmd_dashboard(ctx, args)
         if args.command == "cycle":

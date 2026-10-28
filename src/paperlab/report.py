@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 from jinja2 import Template
 
 from .config import AppContext
@@ -116,6 +117,25 @@ HTML_TEMPLATE = Template(
     </tbody>
   </table>
   <p class="muted">CLV n counts valid closing prices. Net edge is CLV / entry price minus the entry fee — an ROI-equivalent that accounts for leverage on cheap contracts. Fees use Kalshi's un-rounded 0.07 x (1 - price) formula.</p>
+
+  {% if gate_rows %}
+  <h2>Decision gates</h2>
+  <table>
+    <thead><tr><th>Gate</th><th>Events</th><th>Mean net edge</th><th>CI95</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in gate_rows %}
+      <tr>
+        <td>{{ row.name }}<br><span class="muted">{{ row.note }}</span></td>
+        <td>{{ row.events }}</td>
+        <td class="{{ 'pos' if row.mean >= 0 else 'neg' }}">{{ "%+.1f"|format(row.mean * 100) }}%</td>
+        <td>{% if row.ci_low is not none %}[{{ "%+.1f"|format(row.ci_low * 100) }}%, {{ "%+.1f"|format(row.ci_high * 100) }}%]{% else %}-{% endif %}</td>
+        <td>{% if row.fired %}<span class="tag">FIRED</span>{% else %}<span class="muted">not fired</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Event-clustered: model and underdog sleeves often bet the same event, so bet-level errors understate the variance.</p>
+  {% endif %}
 
   <h2>Open bets</h2>
   <table>
@@ -240,6 +260,74 @@ def _net_edge_series(frame: pd.DataFrame) -> pd.Series:
         usable["clv"].astype(float) / usable["entry_price"].astype(float)
         - fee_fraction.astype(float)
     )
+
+
+def _cluster_net_edge(frame: pd.DataFrame) -> dict[str, Any] | None:
+    """Event-clustered net edge.
+
+    ``model`` and ``underdog`` sleeves bet the same event often, so bet-level
+    errors understate the variance. Collapse to one mean per event first.
+    """
+    if frame.empty or "event_ticker" not in frame.columns:
+        return None
+    edges = _net_edge_series(frame)
+    if edges.empty:
+        return None
+    events = frame.loc[edges.index, "event_ticker"].astype(str)
+    per_event = edges.groupby(events).mean()
+    n = int(len(per_event))
+    if n < 2:
+        return {
+            "n_events": n,
+            "mean": float(per_event.mean()) if n else 0.0,
+            "ci_low": None,
+            "ci_high": None,
+        }
+    sem = float(stats.sem(per_event))
+    mean = float(per_event.mean())
+    if not np.isfinite(sem) or sem == 0.0:
+        low = high = mean
+    else:
+        low, high = stats.t.interval(0.95, n - 1, loc=mean, scale=sem)
+    return {
+        "n_events": n,
+        "mean": mean,
+        "ci_low": float(low),
+        "ci_high": float(high),
+    }
+
+
+def _gate_rows(gates: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    primary = gates.get("primary")
+    if primary:
+        low = primary.get("ci_low")
+        rows.append(
+            {
+                "name": "primary: model + underdog (live)",
+                "events": primary["n_events"],
+                "mean": primary["mean"],
+                "ci_low": low,
+                "ci_high": primary.get("ci_high"),
+                "fired": low is not None and low > 0,
+                "note": "fires when CI95 lower bound > 0",
+            }
+        )
+    control = gates.get("control")
+    if control:
+        high = control.get("ci_high")
+        rows.append(
+            {
+                "name": "control: favorite (live)",
+                "events": control["n_events"],
+                "mean": control["mean"],
+                "ci_low": control.get("ci_low"),
+                "ci_high": high,
+                "fired": high is not None and high < 0,
+                "note": "fires when CI95 upper bound < 0",
+            }
+        )
+    return rows
 
 
 def _metrics_for(frame: pd.DataFrame, config: AppContext) -> dict[str, Any]:
@@ -428,9 +516,22 @@ def build_report(
         row["sleeve"] for row in (sleeve_rows or []) if row.get("retired")
     }
     if retired and not settled.empty and "sleeve" in settled.columns:
-        live_metrics = _metrics_for(settled[~settled["sleeve"].isin(retired)], ctx)
+        live_settled = settled[~settled["sleeve"].isin(retired)]
     else:
-        live_metrics = all_metrics
+        live_settled = settled
+    live_metrics = _metrics_for(live_settled, ctx)
+    if "rule" in live_settled.columns:
+        primary_frame = live_settled[live_settled["rule"].isin(["model", "underdog"])]
+        control_frame = live_settled[live_settled["rule"] == "favorite"]
+    else:
+        primary_frame = live_settled.iloc[0:0]
+        control_frame = live_settled.iloc[0:0]
+    gate_rows = _gate_rows(
+        {
+            "primary": _cluster_net_edge(primary_frame),
+            "control": _cluster_net_edge(control_frame),
+        }
+    )
     if frame.empty:
         open_frame = frame
         open_bets: list[dict[str, Any]] = []
@@ -480,6 +581,7 @@ def build_report(
         "live_clv_n": live_metrics["clv_n"],
         "live_avg_net_edge": live_metrics["avg_net_edge"],
         "live_net_edge_n": live_metrics["net_edge_n"],
+        "gate_rows": gate_rows,
     }
     context = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -487,6 +589,7 @@ def build_report(
         "model_state_at": _model_state_at(ctx),
         "m": metrics,
         "by_sleeve": by_sleeve,
+        "gate_rows": gate_rows,
         "open_bets": open_bets,
         "recent": recent,
         "calibration": _calibration(settled),
@@ -532,6 +635,32 @@ def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
             f"{row['roi'] * 100:+.1f}% | {row['avg_clv'] * 100:+.1f} pp ({row['clv_n']}) | "
             f"{row['avg_net_edge'] * 100:+.1f}% ({row['net_edge_n']}) | {brier} |"
         )
+    lines.extend(
+        [
+            "",
+            "## Decision gates (event-clustered net edge)",
+            "",
+            "| Gate | Events | Mean net edge | CI95 | Status |",
+            "|---|---:|---:|---|---|",
+        ]
+    )
+    for row in metrics.get("gate_rows", []):
+        if row["ci_low"] is None:
+            ci = "-"
+        else:
+            ci = f"[{row['ci_low'] * 100:+.1f}%, {row['ci_high'] * 100:+.1f}%]"
+        status = "FIRED" if row["fired"] else "not fired"
+        lines.append(
+            f"| {row['name']} | {row['events']} | {row['mean'] * 100:+.1f}% | "
+            f"{ci} | {status} |"
+        )
+    lines.extend(
+        [
+            "",
+            "Event-clustered: model and underdog sleeves often bet the same event, "
+            "so bet-level errors understate the variance.",
+        ]
+    )
     lines.extend(
         [
             "",

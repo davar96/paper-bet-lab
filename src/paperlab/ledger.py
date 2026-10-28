@@ -463,6 +463,37 @@ class Ledger:
         self.conn.commit()
         return int(bets + predictions)
 
+    def clear_closing(self, market_ticker: str) -> int:
+        bets = self.conn.execute(
+            "UPDATE bets SET closing_price = NULL, clv = NULL, closing_at = NULL "
+            "WHERE market_ticker = ?",
+            (market_ticker,),
+        ).rowcount
+        predictions = self.conn.execute(
+            "UPDATE predictions SET closing_price = NULL, clv = NULL, closing_at = NULL "
+            "WHERE market_ticker = ?",
+            (market_ticker,),
+        ).rowcount
+        self.conn.commit()
+        return int(bets + predictions)
+
+    def late_closes(self, grace_minutes: float = 0.5) -> list[dict[str, Any]]:
+        """Bets whose closing price was captured at or after the event start."""
+        rows = self.conn.execute(
+            "SELECT id, market_ticker, sleeve, sport, start_time, closing_at, "
+            "closing_price, clv FROM bets "
+            "WHERE closing_at IS NOT NULL AND start_time IS NOT NULL"
+        ).fetchall()
+        late: list[dict[str, Any]] = []
+        for row in rows:
+            start = _parse_iso(row["start_time"])
+            at = _parse_iso(row["closing_at"])
+            if start is None or at is None:
+                continue
+            if (at - start).total_seconds() / 60.0 >= -grace_minutes:
+                late.append(dict(row))
+        return late
+
     def last_prediction_at(self) -> datetime | None:
         row = self.conn.execute(
             "SELECT MAX(created_at) FROM predictions"

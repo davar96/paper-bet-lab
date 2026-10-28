@@ -69,7 +69,11 @@ def choose_candle(candles: list[dict[str, Any]], target_ts: int) -> dict[str, An
     return min(fallback, key=lambda candle: abs(float(candle.get("end_period_ts") or 0) - target_ts))
 
 
-def backfill_missing_closing(ctx: AppContext, days: int = 14) -> dict[str, int]:
+def backfill_missing_closing(
+    ctx: AppContext,
+    days: int = 14,
+    tickers: list[str] | None = None,
+) -> dict[str, int]:
     filled = 0
     skipped = 0
     with Ledger(ctx) as ledger, KalshiClient(ctx) as client:
@@ -78,6 +82,13 @@ def backfill_missing_closing(ctx: AppContext, days: int = 14) -> dict[str, int]:
             candidates.setdefault(str(row["market_ticker"]), row)
         for row in ledger.bets_needing_close(days=days):
             candidates.setdefault(str(row["market_ticker"]), row)
+        if tickers is not None:
+            wanted = {str(ticker) for ticker in tickers}
+            candidates = {
+                ticker: row
+                for ticker, row in candidates.items()
+                if ticker in wanted
+            }
         for row in candidates.values():
             ticker = str(row["market_ticker"])
             start = _start_time(row.get("start_time"))
