@@ -39,32 +39,32 @@
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated 2026-10-27 23:58 UTC · models multi-sport · state 2026-10-27T05:07:53.527370+00:00 · paper only, no real money.
+    Generated 2026-10-28 01:04 UTC · models multi-sport · state 2026-10-27T05:07:53.527370+00:00 · paper only, no real money.
   </div>
 
 
   <div class="banner ok">
-    <strong>Cycle healthy</strong> — Last successful cycle 3 min ago.
+    <strong>Cycle healthy</strong> — Last successful cycle 7 min ago.
   </div>
 
 
   <div class="banner ok">
-    <strong>Models fresh</strong> — Oldest model state is 18.9 hours old.
+    <strong>Models fresh</strong> — Oldest model state is 20.0 hours old.
   </div>
 
 
   <div class="grid">
     <div class="card"><div class="label">Paper capital</div><div class="value">1400.00</div></div>
-    <div class="card"><div class="label">Paper bankroll</div><div class="value">1362.06</div></div>
+    <div class="card"><div class="label">Paper bankroll</div><div class="value">1333.92</div></div>
     <div class="card"><div class="label">Realized P&amp;L</div><div class="value neg">-11.79</div></div>
     <div class="card"><div class="label">ROI</div><div class="value">-3.5%</div></div>
     <div class="card"><div class="label">CLV (n)</div><div class="value">+0.1 pp <span class="tag">339</span></div></div>
     <div class="card"><div class="label">Net edge</div><div class="value pos">+0.9% <span class="tag">339</span></div></div>
     <div class="card"><div class="label">Live net edge</div><div class="value pos">+5.3% <span class="tag">236</span></div></div>
     <div class="card"><div class="label">Settled</div><div class="value">339</div></div>
-    <div class="card"><div class="label">Open</div><div class="value">25</div></div>
+    <div class="card"><div class="label">Open</div><div class="value">52</div></div>
     <div class="card"><div class="label">Win rate</div><div class="value">42.7%</div></div>
-    <div class="card"><div class="label">Open exposure</div><div class="value">25.00</div></div>
+    <div class="card"><div class="label">Open exposure</div><div class="value">52.00</div></div>
   </div>
 
   <h2>Bankroll</h2>
@@ -102,7 +102,7 @@
         <td class="pos">+13.9% <span class="tag">33</span></td>
         <td>0.223</td>
         <td>39.4%</td>
-        <td>2</td>
+        <td>7</td>
       </tr>
 
       <tr>
@@ -116,7 +116,7 @@
         <td class="neg">-1.9% <span class="tag">35</span></td>
         <td>0.202</td>
         <td>34.3%</td>
-        <td>0</td>
+        <td>5</td>
       </tr>
 
       <tr>
@@ -130,7 +130,7 @@
         <td class="neg">-14.0% <span class="tag">30</span></td>
         <td>0.266</td>
         <td>43.3%</td>
-        <td>5</td>
+        <td>8</td>
       </tr>
 
       <tr>
@@ -158,7 +158,7 @@
         <td class="pos">+29.8% <span class="tag">29</span></td>
         <td>0.209</td>
         <td>27.6%</td>
-        <td>5</td>
+        <td>9</td>
       </tr>
 
       <tr>
@@ -186,7 +186,7 @@
         <td class="neg">-1.5% <span class="tag">34</span></td>
         <td>0.259</td>
         <td>48.5%</td>
-        <td>1</td>
+        <td>6</td>
       </tr>
 
       <tr>
@@ -214,7 +214,7 @@
         <td class="pos">+10.8% <span class="tag">34</span></td>
         <td>0.211</td>
         <td>30.3%</td>
-        <td>1</td>
+        <td>6</td>
       </tr>
 
       <tr>
@@ -277,6 +277,33 @@
   </table>
   <p class="muted">CLV n counts valid closing prices. Net edge is CLV / entry price minus the entry fee — an ROI-equivalent that accounts for leverage on cheap contracts. Fees use Kalshi's un-rounded 0.07 x (1 - price) formula.</p>
 
+
+  <h2>Decision gates</h2>
+  <table>
+    <thead><tr><th>Gate</th><th>Events</th><th>Mean net edge</th><th>CI95</th><th>Status</th></tr></thead>
+    <tbody>
+
+      <tr>
+        <td>primary: model + underdog (live)<br><span class="muted">fires when CI95 lower bound > 0</span></td>
+        <td>145</td>
+        <td class="pos">+11.4%</td>
+        <td>[-3.2%, +26.0%]</td>
+        <td><span class="muted">not fired</span></td>
+      </tr>
+
+      <tr>
+        <td>control: favorite (live)<br><span class="muted">fires when CI95 upper bound < 0</span></td>
+        <td>30</td>
+        <td class="neg">-14.0%</td>
+        <td>[-29.7%, +1.6%]</td>
+        <td><span class="muted">not fired</span></td>
+      </tr>
+
+    </tbody>
+  </table>
+  <p class="muted">Event-clustered: model and underdog sleeves often bet the same event, so bet-level errors understate the variance.</p>
+
+
   <h2>Open bets</h2>
   <table>
     <thead><tr><th>Start</th><th>Sport</th><th>Match</th><th>Sleeve</th><th>Pick</th><th>Price</th><th>Model</th><th>Fair</th><th>Edge</th><th>Stake</th><th>Flags</th></tr></thead>
@@ -293,19 +320,19 @@
 
       <tr>
         <td>2026-10-27T14:00:00+00:00</td><td>tennis</td><td>Rinky Hijikata vs Taylor Fritz</td>
-        <td>tennis_elo</td>
+        <td>tennis_underdog</td>
         <td>Rinky Hijikata</td><td>0.120</td>
-        <td>0.203</td><td>0.117</td>
-        <td>+8.5 pp</td><td>1.00</td>
+        <td>0.117</td><td>0.117</td>
+        <td>+0.0 pp</td><td>1.00</td>
         <td></td>
       </tr>
 
       <tr>
         <td>2026-10-27T14:00:00+00:00</td><td>tennis</td><td>Rinky Hijikata vs Taylor Fritz</td>
-        <td>tennis_underdog</td>
+        <td>tennis_elo</td>
         <td>Rinky Hijikata</td><td>0.120</td>
-        <td>0.117</td><td>0.117</td>
-        <td>+0.0 pp</td><td>1.00</td>
+        <td>0.203</td><td>0.117</td>
+        <td>+8.5 pp</td><td>1.00</td>
         <td></td>
       </tr>
 
@@ -319,11 +346,137 @@
       </tr>
 
       <tr>
+        <td>2026-10-28T02:30:00+00:00</td><td>nba</td><td>Boston vs Brooklyn</td>
+        <td>nba_underdog</td>
+        <td>Brooklyn</td><td>0.240</td>
+        <td>0.235</td><td>0.235</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
         <td>2026-10-28T03:00:00+00:00</td><td>nba</td><td>New York vs Detroit</td>
         <td>nba_model</td>
         <td>Detroit</td><td>0.400</td>
         <td>0.570</td><td>0.395</td>
         <td>+17.5 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T03:00:00+00:00</td><td>nba</td><td>New York vs Detroit</td>
+        <td>nba_underdog</td>
+        <td>Detroit</td><td>0.400</td>
+        <td>0.390</td><td>0.390</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:00:00+00:00</td><td>tennis</td><td>Ekaterina Alexandrova vs Kamilla Rakhimova</td>
+        <td>tennis_underdog</td>
+        <td>Kamilla Rakhimova</td><td>0.270</td>
+        <td>0.260</td><td>0.260</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Alexandra Eala vs Talia Gibson</td>
+        <td>tennis_elo</td>
+        <td>Talia Gibson</td><td>0.290</td>
+        <td>0.348</td><td>0.285</td>
+        <td>+6.3 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Cristina Bucsa vs Maya Joint</td>
+        <td>tennis_underdog</td>
+        <td>Cristina Bucsa</td><td>0.460</td>
+        <td>0.455</td><td>0.455</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Cristina Bucsa vs Maya Joint</td>
+        <td>tennis_elo</td>
+        <td>Cristina Bucsa</td><td>0.460</td>
+        <td>0.530</td><td>0.455</td>
+        <td>+7.5 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Elena Rybakina vs Yulia Putintseva</td>
+        <td>tennis_underdog</td>
+        <td>Yulia Putintseva</td><td>0.130</td>
+        <td>0.123</td><td>0.123</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Elise Mertens vs Leylah Fernandez</td>
+        <td>tennis_underdog</td>
+        <td>Leylah Fernandez</td><td>0.500</td>
+        <td>0.488</td><td>0.488</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T04:30:00+00:00</td><td>tennis</td><td>Aliaksandra Sasnovich vs Diana Shnaider</td>
+        <td>tennis_underdog</td>
+        <td>Aliaksandra Sasnovich</td><td>0.240</td>
+        <td>0.235</td><td>0.235</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T06:00:00+00:00</td><td>nba</td><td>Los Angeles L vs Portland</td>
+        <td>nba_underdog</td>
+        <td>Portland</td><td>0.470</td>
+        <td>0.465</td><td>0.465</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T06:00:00+00:00</td><td>nba</td><td>Los Angeles L vs Portland</td>
+        <td>nba_model</td>
+        <td>Los Angeles L</td><td>0.540</td>
+        <td>0.661</td><td>0.535</td>
+        <td>+12.6 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T08:00:00+00:00</td><td>tennis</td><td>Harriet Dart vs Janice Tjen</td>
+        <td>tennis_elo</td>
+        <td>Harriet Dart</td><td>0.350</td>
+        <td>0.404</td><td>0.345</td>
+        <td>+5.9 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T08:00:00+00:00</td><td>tennis</td><td>Jil Teichmann vs Zeynep Sonmez</td>
+        <td>tennis_elo</td>
+        <td>Jil Teichmann</td><td>0.350</td>
+        <td>0.591</td><td>0.337</td>
+        <td>+25.3 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T17:50:00+00:00</td><td>tennis</td><td>Adrian Mannarino vs Jakub Mensik</td>
+        <td>tennis_elo</td>
+        <td>Adrian Mannarino</td><td>0.210</td>
+        <td>0.286</td><td>0.205</td>
+        <td>+8.1 pp</td><td>1.00</td>
         <td></td>
       </tr>
 
@@ -334,6 +487,78 @@
         <td>0.279</td><td>0.166</td>
         <td>+11.3 pp</td><td>1.00</td>
         <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Milan vs Bologna</td>
+        <td>soccer_underdog</td>
+        <td>Bologna</td><td>0.170</td>
+        <td>0.164</td><td>0.164</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
+        <td>soccer_model</td>
+        <td>Parma Calcio</td><td>0.330</td>
+        <td>0.417</td><td>0.320</td>
+        <td>+9.7 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Venezia vs Inter</td>
+        <td>soccer_model</td>
+        <td>Inter</td><td>0.730</td>
+        <td>0.777</td><td>0.721</td>
+        <td>+5.5 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Milan vs Bologna</td>
+        <td>soccer_favorite</td>
+        <td>Milan</td><td>0.610</td>
+        <td>0.602</td><td>0.602</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
+        <td>soccer_favorite</td>
+        <td>Udinese</td><td>0.380</td>
+        <td>0.371</td><td>0.371</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
+        <td>soccer_underdog</td>
+        <td>Parma Calcio</td><td>0.330</td>
+        <td>0.317</td><td>0.317</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
+        <td>soccer_v2_model</td>
+        <td>Parma Calcio</td><td>0.330</td>
+        <td>0.368</td><td>0.317</td>
+        <td>+5.1 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Venezia vs Inter</td>
+        <td>soccer_favorite</td>
+        <td>Inter</td><td>0.730</td>
+        <td>0.721</td><td>0.721</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
 
       <tr>
@@ -355,82 +580,19 @@
       </tr>
 
       <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
-        <td>soccer_v2_model</td>
-        <td>Parma Calcio</td><td>0.330</td>
-        <td>0.368</td><td>0.317</td>
-        <td>+5.1 pp</td><td>1.00</td>
-        <td><span class="tag">low_liquidity</span></td>
+        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Monza vs Napoli</td>
+        <td>soccer_favorite</td>
+        <td>Napoli</td><td>0.560</td>
+        <td>0.552</td><td>0.552</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
       </tr>
 
       <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
+        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Monza vs Napoli</td>
         <td>soccer_underdog</td>
-        <td>Parma Calcio</td><td>0.330</td>
-        <td>0.317</td><td>0.317</td>
-        <td>+0.0 pp</td><td>1.00</td>
-        <td><span class="tag">low_liquidity</span></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Venezia vs Inter</td>
-        <td>soccer_favorite</td>
-        <td>Inter</td><td>0.730</td>
-        <td>0.721</td><td>0.721</td>
-        <td>+0.0 pp</td><td>1.00</td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Milan vs Bologna</td>
-        <td>soccer_underdog</td>
-        <td>Bologna</td><td>0.170</td>
-        <td>0.164</td><td>0.164</td>
-        <td>+0.0 pp</td><td>1.00</td>
-        <td><span class="tag">low_liquidity</span></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Milan vs Bologna</td>
-        <td>soccer_favorite</td>
-        <td>Milan</td><td>0.610</td>
-        <td>0.602</td><td>0.602</td>
-        <td>+0.0 pp</td><td>1.00</td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Venezia vs Inter</td>
-        <td>soccer_model</td>
-        <td>Inter</td><td>0.730</td>
-        <td>0.777</td><td>0.721</td>
-        <td>+5.5 pp</td><td>1.00</td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
-        <td>soccer_model</td>
-        <td>Parma Calcio</td><td>0.330</td>
-        <td>0.417</td><td>0.320</td>
-        <td>+9.7 pp</td><td>1.00</td>
-        <td><span class="tag">low_liquidity</span></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T20:30:00+00:00</td><td>soccer</td><td>Parma Calcio vs Udinese</td>
-        <td>soccer_favorite</td>
-        <td>Udinese</td><td>0.380</td>
-        <td>0.371</td><td>0.371</td>
-        <td>+0.0 pp</td><td>1.00</td>
-        <td><span class="tag">low_liquidity</span></td>
-      </tr>
-
-      <tr>
-        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Genoa vs Juventus</td>
-        <td>soccer_favorite</td>
-        <td>Juventus</td><td>0.580</td>
-        <td>0.576</td><td>0.576</td>
+        <td>Monza</td><td>0.220</td>
+        <td>0.214</td><td>0.214</td>
         <td>+0.0 pp</td><td>1.00</td>
         <td></td>
       </tr>
@@ -454,6 +616,15 @@
       </tr>
 
       <tr>
+        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Genoa vs Juventus</td>
+        <td>soccer_favorite</td>
+        <td>Juventus</td><td>0.580</td>
+        <td>0.576</td><td>0.576</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
         <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Monza vs Napoli</td>
         <td>soccer_model</td>
         <td>Napoli</td><td>0.560</td>
@@ -463,20 +634,119 @@
       </tr>
 
       <tr>
-        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Monza vs Napoli</td>
-        <td>soccer_favorite</td>
-        <td>Napoli</td><td>0.560</td>
-        <td>0.552</td><td>0.552</td>
+        <td>2026-10-29T02:00:00+00:00</td><td>nba</td><td>Atlanta vs Miami</td>
+        <td>nba_model</td>
+        <td>Atlanta</td><td>0.580</td>
+        <td>0.705</td><td>0.575</td>
+        <td>+13.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:00:00+00:00</td><td>nba</td><td>Detroit vs Charlotte</td>
+        <td>nba_underdog</td>
+        <td>Charlotte</td><td>0.310</td>
+        <td>0.305</td><td>0.305</td>
         <td>+0.0 pp</td><td>1.00</td>
         <td></td>
       </tr>
 
       <tr>
-        <td>2026-10-28T22:45:00+00:00</td><td>soccer</td><td>Monza vs Napoli</td>
-        <td>soccer_underdog</td>
-        <td>Monza</td><td>0.220</td>
-        <td>0.214</td><td>0.214</td>
+        <td>2026-10-29T02:00:00+00:00</td><td>nba</td><td>Indiana vs Philadelphia</td>
+        <td>nba_underdog</td>
+        <td>Indiana</td><td>0.390</td>
+        <td>0.378</td><td>0.378</td>
         <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:00:00+00:00</td><td>nba</td><td>Cleveland vs Washington</td>
+        <td>nba_model</td>
+        <td>Cleveland</td><td>0.790</td>
+        <td>0.853</td><td>0.782</td>
+        <td>+7.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>New York City vs Atlanta</td>
+        <td>soccer_underdog</td>
+        <td>Atlanta</td><td>0.220</td>
+        <td>0.216</td><td>0.216</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>nba</td><td>Toronto vs Orlando</td>
+        <td>nba_model</td>
+        <td>Orlando</td><td>0.360</td>
+        <td>0.420</td><td>0.357</td>
+        <td>+6.3 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>Charlotte vs Montreal</td>
+        <td>soccer_favorite</td>
+        <td>Charlotte</td><td>0.660</td>
+        <td>0.652</td><td>0.652</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>Charlotte vs Montreal</td>
+        <td>soccer_underdog</td>
+        <td>Montreal</td><td>0.170</td>
+        <td>0.164</td><td>0.164</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td><span class="tag">low_liquidity</span></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>Miami vs Cincinnati</td>
+        <td>soccer_favorite</td>
+        <td>Miami</td><td>0.670</td>
+        <td>0.662</td><td>0.662</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>Miami vs Cincinnati</td>
+        <td>soccer_underdog</td>
+        <td>Cincinnati</td><td>0.170</td>
+        <td>0.164</td><td>0.164</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>New England vs New York RB vs Tie</td>
+        <td>soccer_favorite</td>
+        <td>New England</td><td>0.500</td>
+        <td>0.497</td><td>0.497</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T02:30:00+00:00</td><td>soccer</td><td>New England vs New York RB vs Tie</td>
+        <td>soccer_underdog</td>
+        <td>New York RB</td><td>0.280</td>
+        <td>0.276</td><td>0.276</td>
+        <td>+0.0 pp</td><td>1.00</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td>2026-10-29T03:00:00+00:00</td><td>nba</td><td>New Orleans vs Denver</td>
+        <td>nba_model</td>
+        <td>Denver</td><td>0.640</td>
+        <td>0.704</td><td>0.640</td>
+        <td>+6.4 pp</td><td>1.00</td>
         <td></td>
       </tr>
 
