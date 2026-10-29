@@ -506,6 +506,43 @@ class Ledger:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def prediction_coverage(self, days: int = 7) -> list[dict[str, Any]]:
+        """Per-sport prediction counts and last-seen age, to expose silent gaps."""
+        now = utc_now()
+        floor = (now - timedelta(days=days)).isoformat()
+        recent = {
+            str(row["sport"]): int(row["n"])
+            for row in self.conn.execute(
+                "SELECT sport, COUNT(*) AS n FROM predictions "
+                "WHERE created_at >= ? GROUP BY sport",
+                (floor,),
+            ).fetchall()
+        }
+        latest = {
+            str(row["sport"]): row["last"]
+            for row in self.conn.execute(
+                "SELECT sport, MAX(created_at) AS last FROM predictions GROUP BY sport"
+            ).fetchall()
+        }
+        coverage: list[dict[str, Any]] = []
+        for sport in sorted(set(recent) | set(latest)):
+            last_at = latest.get(sport)
+            parsed = _parse_iso(last_at)
+            coverage.append(
+                {
+                    "sport": sport,
+                    "n_days": days,
+                    "n_recent": recent.get(sport, 0),
+                    "last_at": last_at,
+                    "age_hours": (
+                        round((now - parsed).total_seconds() / 3600.0, 1)
+                        if parsed is not None
+                        else None
+                    ),
+                }
+            )
+        return coverage
+
     def place_pick(self, pick: Pick) -> tuple[bool, str]:
         if self.has_event(pick.sleeve, pick.event_ticker):
             return False, "duplicate"

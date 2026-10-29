@@ -100,8 +100,21 @@ def _picks_for_event(
     return picks
 
 
-def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
+def _prediction_gaps(
+    seen: dict[str, int], predicted: dict[str, int]
+) -> list[str]:
+    """Sports that had events but produced no model predictions."""
+    return [
+        f"{sport}({count})"
+        for sport, count in sorted(seen.items())
+        if not predicted.get(sport)
+    ]
+
+
+def _run_scan(ctx: AppContext, args: argparse.Namespace) -> dict[str, Any]:
     registry = ModelRegistry.load(ctx)
+    seen: dict[str, int] = {}
+    predicted: dict[str, int] = {}
     with Ledger(ctx) as ledger, KalshiClient(ctx) as client:
         events, warnings = fetch_upcoming_events(ctx, client=client)
         for warning in warnings:
@@ -109,8 +122,10 @@ def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
         events = enrich_home_away(events, ctx)
         by_event = []
         for event in events:
+            seen[event.sport] = seen.get(event.sport, 0) + 1
             probabilities = registry.probabilities(event)
             if probabilities:
+                predicted[event.sport] = predicted.get(event.sport, 0) + 1
                 ledger.log_predictions(
                     event,
                     probabilities,
@@ -141,6 +156,14 @@ def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
             if picks:
                 by_event.append((event, picks))
 
+        # A sport with events but no model predictions is a bug, not a quiet day.
+        gaps = _prediction_gaps(seen, predicted)
+        for gap in gaps:
+            print(
+                f"warning: prediction gap {gap}: "
+                "events present but no model predictions logged"
+            )
+
         if args.dry_run:
             for event, picks in by_event:
                 for pick in picks:
@@ -156,7 +179,7 @@ def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
                 f"events={len(events)} pick_events={len(by_event)} "
                 f"picks={sum(len(picks) for _, picks in by_event)}"
             )
-            return 0
+            return {"events": seen, "predictions": predicted, "gaps": gaps}
 
         placed = 0
         skipped = 0
@@ -174,6 +197,11 @@ def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
             f"placed={placed} skipped={skipped} "
             f"bankroll={ledger.current_bankroll():.2f}"
         )
+    return {"events": seen, "predictions": predicted, "gaps": gaps}
+
+
+def cmd_scan(ctx: AppContext, args: argparse.Namespace) -> int:
+    _run_scan(ctx, args)
     return 0
 
 
@@ -453,6 +481,17 @@ def cmd_status(ctx: AppContext) -> int:
     return 0
 
 
+def cmd_coverage(ctx: AppContext, args: argparse.Namespace) -> int:
+    with Ledger(ctx) as ledger:
+        coverage = ledger.prediction_coverage(days=args.days)
+        last_cycle = ledger.last_cycle()
+    gaps = ""
+    if last_cycle and "prediction gaps:" in str(last_cycle.get("message") or ""):
+        gaps = str(last_cycle["message"]).split("prediction gaps:", 1)[1].strip()
+    print(json.dumps({"days": args.days, "coverage": coverage, "last_gaps": gaps}, default=str))
+    return 0
+
+
 def cmd_health(ctx: AppContext) -> int:
     with Ledger(ctx) as ledger:
         payload = {
@@ -460,6 +499,7 @@ def cmd_health(ctx: AppContext) -> int:
             "model_health": model_health(ctx),
             "status": ledger.status(),
             "last_cycle": ledger.last_cycle(),
+            "prediction_coverage": ledger.prediction_coverage(),
         }
     print(json.dumps(payload, indent=2, default=str))
     return 0
@@ -485,13 +525,24 @@ def _macos_notify(title: str, message: str) -> bool:
 
 def cmd_alert_check(ctx: AppContext, args: argparse.Namespace) -> int:
     with Ledger(ctx) as ledger:
-        cycle = cycle_health(ledger.last_cycle())
+        last_cycle = ledger.last_cycle()
+        cycle = cycle_health(last_cycle)
     models = model_health(ctx)
     issues = [
         health
         for health in (cycle, models)
         if str(health.get("status")) in {"delayed", "stale", "error"}
     ]
+    message_text = str((last_cycle or {}).get("message") or "")
+    if "prediction gaps:" in message_text:
+        gap = message_text.split("prediction gaps:", 1)[1].strip()
+        issues.append(
+            {
+                "status": "gap",
+                "label": "Prediction gap",
+                "message": f"Events present with no model predictions: {gap}",
+            }
+        )
     if not issues:
         print(
             json.dumps(
@@ -567,15 +618,19 @@ def cmd_cycle(ctx: AppContext) -> int:
             or (now - last_scan).total_seconds() > 5 * 3600
             or (gap_minutes is not None and gap_minutes > 90)
         )
+        gaps: list[str] = []
         if paused:
             print("betting paused: data/PAUSE_BETTING exists")
         elif scan_due:
             if gap_minutes is not None and gap_minutes > 90:
                 print(f"catch-up scan after {gap_minutes:.0f} min gap")
             args = argparse.Namespace(dry_run=False)
-            cmd_scan(ctx, args)
+            gaps = _run_scan(ctx, args)["gaps"]
         with Ledger(ctx) as ledger:
-            ledger.finish_cycle(run_id, "success", "cycle completed")
+            message = "cycle completed"
+            if gaps:
+                message = "cycle completed; prediction gaps: " + ", ".join(gaps)
+            ledger.finish_cycle(run_id, "success", message)
         if now.hour == 23 and now.minute < 20:
             cmd_report(ctx, argparse.Namespace())
         cmd_status(ctx)
@@ -645,6 +700,10 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--interval", type=int, default=60, choices=[1, 60, 1440])
     subparsers.add_parser("status", help="Print bankroll and ledger status")
     subparsers.add_parser("health", help="Print scheduler health and last cycle")
+    coverage = subparsers.add_parser(
+        "coverage", help="Show per-sport prediction coverage and last gaps"
+    )
+    coverage.add_argument("--days", type=int, default=7)
     alert = subparsers.add_parser(
         "alert-check", help="Notify if the cycle is delayed, stale, or failed"
     )
@@ -695,6 +754,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_status(ctx)
         if args.command == "health":
             return cmd_health(ctx)
+        if args.command == "coverage":
+            return cmd_coverage(ctx, args)
         if args.command == "alert-check":
             return cmd_alert_check(ctx, args)
         if args.command == "dashboard":

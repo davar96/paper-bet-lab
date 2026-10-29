@@ -105,6 +105,7 @@ Audit closing captures and validate the CLV framework:
 paperlab audit-closes          # flag closes captured at/after event start
 paperlab audit-closes --fix    # clear and re-fetch them from Kalshi candles
 paperlab validate-clv          # closing line vs entry line calibration
+paperlab coverage              # per-sport prediction coverage and last gaps
 ```
 
 Capture closing prices and settle later:

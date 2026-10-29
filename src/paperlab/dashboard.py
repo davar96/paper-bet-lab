@@ -62,6 +62,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     "model_health": model_health(self.ctx),
                     "bankroll": round(ledger.current_bankroll(), 2),
                     "open_bets": len(ledger.open_bets()),
+                    "prediction_coverage": ledger.prediction_coverage(),
                 }
             self._json(payload)
             return
