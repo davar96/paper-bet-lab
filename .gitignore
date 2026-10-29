@@ -11,6 +11,8 @@ data/logs/
 data/dashboard.pid
 data/.cycle.lock/
 data/.model.lock/
+data/.git.lock/
+data/.alert.state
 data/*.db-wal
 data/*.db-shm
 
