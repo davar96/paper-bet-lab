@@ -385,3 +385,25 @@ A `com.paperbetlab.alert` launchd agent runs every 15 minutes, independent of
 the cycle, and raises a macOS notification when the cycle is delayed, stale, or
 failed (rate-limited to one per state per hour). It cannot fire while the Mac is
 asleep; the `sudo pmset -c disablesleep 1` fix remains outstanding.
+
+## Automation incident: stalled model refresh (2026-10-29)
+
+- `local_model_refresh.sh` failed at its opening `git pull --rebase --autostash`
+  with `fatal: Cannot rebase onto multiple branches.` The cycle and the model
+  job both rebase the same working tree; the failure is consistent with a
+  concurrent-rebase race.
+- Because the daily closing backfill ran *after* the git pull, it never
+  executed. The model refresh was dead for ~38 hours and CLV coverage fell to
+  358/419 settled bets (85%).
+- Fixes: local work (refresh, backfill) now runs before any git operation; git
+  is serialized behind `data/.git.lock`; `git pull --rebase` is replaced by an
+  explicit `git fetch` + `git rebase --autostash origin/main` with retries and
+  abort-on-failure; the cycle now also runs the closing backfill so coverage
+  self-heals.
+- Separately, `model_health` was counting the retired v2 model states, which no
+  longer refresh, so models always looked stale. Retired arms are now excluded
+  from the freshness check.
+- CLV coverage restored to 417/419 (99.5%) by a one-off `backfill-closing
+  --days 5`.
+
+No model, threshold, stake, or universe changes.

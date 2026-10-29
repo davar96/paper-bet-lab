@@ -10,28 +10,11 @@ export GIT_SSH_COMMAND="/usr/bin/ssh -i $HOME/.ssh/paperbetlab_deploy -o Identit
 cd "$REPO" || exit 1
 mkdir -p data/logs
 LOG="data/logs/model.log"
+source "$REPO/scripts/lib_common.sh"
 
 if [ -f "$LOG" ] && [ "$(stat -f%z "$LOG")" -gt 5242880 ]; then
   mv "$LOG" "$LOG.1"
 fi
-
-log() {
-  printf '%s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*" >> "$LOG"
-}
-
-# Portable timeout (macOS has no coreutils `timeout`).
-run_timeout() {
-  local secs="$1"; shift
-  "$@" &
-  local cmd_pid=$!
-  ( sleep "$secs"; kill -TERM "$cmd_pid" 2>/dev/null; sleep 3; kill -KILL "$cmd_pid" 2>/dev/null ) &
-  local watch_pid=$!
-  wait "$cmd_pid"
-  local rc=$?
-  kill "$watch_pid" 2>/dev/null
-  wait "$watch_pid" 2>/dev/null
-  return "$rc"
-}
 
 LOCK="data/.model.lock"
 if [ -d "$LOCK" ]; then
@@ -75,42 +58,36 @@ if [ -d "data/.cycle.lock" ]; then
   fi
 fi
 
+# Local work first. It must never depend on GitHub being reachable.
 log "model refresh start (all sports, frozen calibration)"
-if ! run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1; then
-  log "model refresh failed: git pull"
-  exit 1
-fi
-
 .venv/bin/python -m paperlab.cli refresh-models >> "$LOG" 2>&1
 STATUS=$?
 if [ "$STATUS" -ne 0 ]; then
   log "model refresh failed: exit $STATUS"
+else
+  .venv/bin/python -m paperlab.cli backfill-closing --days 3 >> "$LOG" 2>&1 || \
+    log "closing backfill failed; continuing"
+fi
+
+# Git last, best-effort, serialized against the cycle.
+if git_lock_acquire; then
+  trap 'rm -rf "$LOCK" "$GIT_LOCK"' EXIT
+  git_sync || log "warning: could not sync with origin"
+  git add data/model >> "$LOG" 2>&1
+  if git diff --cached --quiet; then
+    log "no model changes to commit"
+  else
+    git commit -m "chore: refresh Elo state [skip ci]" >> "$LOG" 2>&1
+  fi
+  git_push || log "warning: push failed; will retry next run"
+  git_lock_release
+  trap 'rm -rf "$LOCK"' EXIT
+else
+  log "git lock busy; deferring commit to the next run"
+fi
+
+if [ "$STATUS" -ne 0 ]; then
+  log "model refresh finished with errors (exit $STATUS)"
   exit "$STATUS"
 fi
-
-.venv/bin/python -m paperlab.cli backfill-closing --days 3 >> "$LOG" 2>&1 ||   log "closing backfill failed; continuing"
-
-git add data/model >> "$LOG" 2>&1
-if git diff --cached --quiet; then
-  log "model refresh complete: no changes"
-  if run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1 && run_timeout 120 git push >> "$LOG" 2>&1; then
-    log "pushed pending model commits"
-  fi
-  exit 0
-fi
-
-git commit -m "chore: refresh Elo state [skip ci]" >> "$LOG" 2>&1
-if ! run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1; then
-  log "model refresh failed: rebase before push"
-  exit 1
-fi
-if ! run_timeout 120 git push >> "$LOG" 2>&1; then
-  log "push failed; retrying after pull"
-  run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1
-  if ! run_timeout 120 git push >> "$LOG" 2>&1; then
-    log "model refresh failed: git push"
-    exit 1
-  fi
-fi
-
 log "model refresh complete"

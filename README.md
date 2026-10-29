@@ -233,8 +233,14 @@ Agents:
 - `com.paperbetlab.dashboard` — every 5 minutes and at load; keep the dashboard alive.
 - `com.paperbetlab.alert` — every 15 minutes; notify when the cycle is delayed, stale, or failed. Independent of the cycle, so it still fires when the cycle is stuck.
 
-The old cron installer remains available as a fallback:
+Both scripts source `scripts/lib_common.sh`. Local work (cycle, model refresh,
+closing backfill) always runs **before** any git operation, so a GitHub outage
+or a git error cannot halt the lab. Git work is serialized behind
+`data/.git.lock` and uses an explicit `git fetch` + `git rebase origin/main`
+with retries, rather than `git pull --rebase`, to avoid the concurrent-rebase
+failure that stalled the model refresh on 2026-10-29.
 
+The old cron installer remains available as a fallback:
 ```bash
 ./scripts/install_local_automation.sh
 ```

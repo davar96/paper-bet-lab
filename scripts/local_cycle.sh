@@ -10,28 +10,11 @@ export GIT_SSH_COMMAND="/usr/bin/ssh -i $HOME/.ssh/paperbetlab_deploy -o Identit
 cd "$REPO" || exit 1
 mkdir -p data/logs
 LOG="data/logs/cycle.log"
+source "$REPO/scripts/lib_common.sh"
 
 if [ -f "$LOG" ] && [ "$(stat -f%z "$LOG")" -gt 5242880 ]; then
   mv "$LOG" "$LOG.1"
 fi
-
-log() {
-  printf '%s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*" >> "$LOG"
-}
-
-# Portable timeout (macOS has no coreutils `timeout`).
-run_timeout() {
-  local secs="$1"; shift
-  "$@" &
-  local cmd_pid=$!
-  ( sleep "$secs"; kill -TERM "$cmd_pid" 2>/dev/null; sleep 3; kill -KILL "$cmd_pid" 2>/dev/null ) &
-  local watch_pid=$!
-  wait "$cmd_pid"
-  local rc=$?
-  kill "$watch_pid" 2>/dev/null
-  wait "$watch_pid" 2>/dev/null
-  return "$rc"
-}
 
 LOCK="data/.cycle.lock"
 if [ -d "$LOCK" ]; then
@@ -56,16 +39,18 @@ echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
 
 if [ -d "data/.model.lock" ]; then
-  log "skip: model refresh running"
-  exit 0
+  MPID=$(cat "data/.model.lock/pid" 2>/dev/null || true)
+  MAGE=$(( $(date +%s) - $(stat -f%m "data/.model.lock" 2>/dev/null || echo "$(date +%s)") ))
+  if [ -n "${MPID:-}" ] && kill -0 "$MPID" 2>/dev/null && [ "$MAGE" -lt 3600 ]; then
+    log "skip: model refresh running (pid $MPID, ${MAGE}s)"
+    exit 0
+  fi
+  log "removing stale model lock (pid ${MPID:-unknown}, ${MAGE}s)"
+  rm -rf "data/.model.lock"
 fi
 
+# Local work first. It must never depend on GitHub being reachable.
 log "cycle start"
-if ! run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1; then
-  log "cycle failed: git pull"
-  exit 1
-fi
-
 .venv/bin/python -m paperlab.cli cycle >> "$LOG" 2>&1
 STATUS=$?
 if [ "$STATUS" -ne 0 ]; then
@@ -73,27 +58,25 @@ if [ "$STATUS" -ne 0 ]; then
   exit "$STATUS"
 fi
 
-git add data/paper.db data/model reports >> "$LOG" 2>&1
-if git diff --cached --quiet; then
-  log "cycle complete: no ledger changes"
-  if run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1 && run_timeout 120 git push >> "$LOG" 2>&1; then
-    log "pushed pending cycle commits"
-  fi
-  exit 0
-fi
+# Self-healing close recovery; the daily job is not the only path any more.
+.venv/bin/python -m paperlab.cli backfill-closing --days 3 >> "$LOG" 2>&1 || \
+  log "closing backfill failed; continuing"
 
-git commit -m "chore: local paper cycle [skip ci]" >> "$LOG" 2>&1
-if ! run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1; then
-  log "cycle failed: rebase before push"
-  exit 1
-fi
-if ! run_timeout 120 git push >> "$LOG" 2>&1; then
-  log "push failed; retrying after pull"
-  run_timeout 120 git pull --rebase --autostash >> "$LOG" 2>&1
-  if ! run_timeout 120 git push >> "$LOG" 2>&1; then
-    log "cycle failed: git push"
-    exit 1
+# Git last, best-effort, serialized against the model refresh.
+if git_lock_acquire; then
+  trap 'rm -rf "$LOCK" "$GIT_LOCK"' EXIT
+  git_sync || log "warning: could not sync with origin"
+  git add data/paper.db data/model reports >> "$LOG" 2>&1
+  if git diff --cached --quiet; then
+    log "no ledger changes to commit"
+  else
+    git commit -m "chore: local paper cycle [skip ci]" >> "$LOG" 2>&1
   fi
+  git_push || log "warning: push failed; will retry next run"
+  git_lock_release
+  trap 'rm -rf "$LOCK"' EXIT
+else
+  log "git lock busy; deferring commit to the next run"
 fi
 
 log "cycle complete"

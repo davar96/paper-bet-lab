@@ -106,14 +106,19 @@ def cycle_health(
 
 
 def _model_state_paths(ctx) -> list:
-    return [
+    extra = set(getattr(ctx.config.sleeves, "extra_sleeves", []) or [])
+    paths = [
         ctx.model_dir / "elo_state.json",
         ctx.sport_model_dir("nba") / "state.json",
         ctx.sport_model_dir("ufc") / "state.json",
         *sorted(ctx.sport_model_dir("soccer").glob("*/state.json")),
-        *sorted(ctx.sport_model_dir("soccer_v2").glob("*/state.json")),
-        ctx.sport_model_dir("tennis_v2") / "model.json",
     ]
+    # Retired arms stop refreshing, so they must not count toward freshness.
+    if "soccer_v2_model" in extra:
+        paths.extend(sorted(ctx.sport_model_dir("soccer_v2").glob("*/state.json")))
+    if "tennis_v2_model" in extra:
+        paths.append(ctx.sport_model_dir("tennis_v2") / "model.json")
+    return paths
 
 
 def model_health(

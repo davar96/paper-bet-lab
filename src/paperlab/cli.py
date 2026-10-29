@@ -430,11 +430,21 @@ def _macos_notify(title: str, message: str) -> bool:
 
 def cmd_alert_check(ctx: AppContext, args: argparse.Namespace) -> int:
     with Ledger(ctx) as ledger:
-        health = cycle_health(ledger.last_cycle())
-    status = str(health.get("status"))
-    if status not in {"delayed", "stale", "error"}:
-        print(json.dumps({"status": status, "alerted": False}))
+        cycle = cycle_health(ledger.last_cycle())
+    models = model_health(ctx)
+    issues = [
+        health
+        for health in (cycle, models)
+        if str(health.get("status")) in {"delayed", "stale", "error"}
+    ]
+    if not issues:
+        print(
+            json.dumps(
+                {"status": cycle.get("status"), "alerted": False}
+            )
+        )
         return 0
+    status = "+".join(str(health.get("status")) for health in issues)
     state_path = ctx.root / "data" / ".alert.state"
     now = datetime.now(timezone.utc)
     last_at = None
@@ -450,9 +460,13 @@ def cmd_alert_check(ctx: AppContext, args: argparse.Namespace) -> int:
         and last_at is not None
         and (now - last_at).total_seconds() < args.cooldown_minutes * 60
     ):
-        print(json.dumps({"status": status, "alerted": False, "reason": "cooldown"}))
+        print(
+            json.dumps({"status": status, "alerted": False, "reason": "cooldown"})
+        )
         return 0
-    message = f"{health.get('label')}: {health.get('message')}"
+    message = " | ".join(
+        f"{health.get('label')}: {health.get('message')}" for health in issues
+    )
     notified = _macos_notify("Paper Bet Lab", message) if args.notify else False
     state_path.write_text(
         json.dumps({"status": status, "at": now.isoformat()}), encoding="utf-8"

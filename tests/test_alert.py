@@ -42,3 +42,38 @@ def test_alert_fires_when_stale_then_rate_limits(ctx, capsys) -> None:
 def test_alert_fires_when_cycle_failed(ctx, capsys) -> None:
     _seed_cycle(ctx, minutes_ago=1, status="error")
     assert _run(ctx, capsys)["alerted"] is True
+
+
+def test_alert_fires_when_models_stale(ctx, capsys) -> None:
+    _seed_cycle(ctx, minutes_ago=5)
+    stale = (datetime.now(timezone.utc) - timedelta(hours=40)).isoformat()
+    (ctx.model_dir / "elo_state.json").write_text(
+        json.dumps({"generated_at": stale}), encoding="utf-8"
+    )
+    out = _run(ctx, capsys)
+    assert out["alerted"] is True
+    assert "stale" in out["status"]
+
+
+def test_alert_quiet_when_models_fresh(ctx, capsys) -> None:
+    _seed_cycle(ctx, minutes_ago=5)
+    fresh = datetime.now(timezone.utc).isoformat()
+    (ctx.model_dir / "elo_state.json").write_text(
+        json.dumps({"generated_at": fresh}), encoding="utf-8"
+    )
+    assert _run(ctx, capsys)["alerted"] is False
+
+
+def test_retired_v2_states_do_not_count_as_stale(ctx, capsys) -> None:
+    _seed_cycle(ctx, minutes_ago=5)
+    fresh = datetime.now(timezone.utc).isoformat()
+    (ctx.model_dir / "elo_state.json").write_text(
+        json.dumps({"generated_at": fresh}), encoding="utf-8"
+    )
+    # a frozen v2 state must be ignored while the sleeve is retired
+    v2 = ctx.sport_model_dir("tennis_v2")
+    v2.mkdir(parents=True, exist_ok=True)
+    (v2 / "model.json").write_text(
+        json.dumps({"generated_at": "2020-01-01T00:00:00+00:00"}), encoding="utf-8"
+    )
+    assert _run(ctx, capsys)["alerted"] is False

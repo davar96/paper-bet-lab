@@ -7,7 +7,7 @@ UID_NUM="$(id -u)"
 cd "$REPO"
 
 mkdir -p "$AGENTS" data/logs
-chmod +x scripts/local_cycle.sh scripts/local_model_refresh.sh scripts/dashboard_watchdog.sh scripts/health_alert.sh
+chmod +x scripts/local_cycle.sh scripts/local_model_refresh.sh scripts/dashboard_watchdog.sh scripts/health_alert.sh scripts/lib_common.sh
 
 # Legacy cron cleanup. `crontab <file>` can hang in some sandboxes, so only
 # attempt it when paper entries actually exist, and bound the wait.
