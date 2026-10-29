@@ -95,6 +95,18 @@ def test_picks_for_event_keeps_control_favorite(ctx) -> None:
     assert "soccer_underdog" in sleeves
 
 
+def test_picks_for_event_drops_model_when_not_in_rules(ctx) -> None:
+    ctx.config.sports = {
+        "soccer": SportConfig(model="soccer", rules=["favorite", "underdog"])
+    }
+    ctx.config.sleeves = SleeveConfig(rules=["underdog"])
+    picks = _picks_for_event(make_event(), StubRegistry(), ctx)
+    sleeves = {pick.sleeve for pick in picks}
+    assert "soccer_model" not in sleeves
+    assert "soccer_favorite" in sleeves
+    assert "soccer_underdog" in sleeves
+
+
 def test_configured_sleeves_respects_rules_and_retired(ctx) -> None:
     ctx.config.sports = {
         "tennis": SportConfig(model="tennis"),

@@ -7,7 +7,6 @@ bankroll:
 sleeves:
   starting: 100.0
   rules:
-    - model
     - underdog
   extra_sleeves: []
   retired_sleeves:
@@ -16,6 +15,8 @@ sleeves:
     - ufc_favorite
     - soccer_v2_model
     - tennis_v2_model
+    - nba_model
+    - soccer_model
   stop_below: 50.0
 
 strategy:
@@ -43,6 +44,9 @@ tennis:
 sports:
   tennis:
     model: tennis
+    rules:
+      - model
+      - underdog
     series:
       atp: KXATPMATCH
       wta: KXWTAMATCH
@@ -59,7 +63,6 @@ sports:
     model: soccer
     draw_market: true
     rules:
-      - model
       - favorite
       - underdog
     series:
@@ -83,6 +86,9 @@ sports:
     max_spread: 0.05
   ufc:
     model: ufc
+    rules:
+      - model
+      - underdog
     series:
       ufc: KXUFCFIGHT
     min_volume: 0

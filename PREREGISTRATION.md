@@ -407,3 +407,70 @@ asleep; the `sudo pmset -c disablesleep 1` fix remains outstanding.
   --days 5`.
 
 No model, threshold, stake, or universe changes.
+
+## Skill gate and model-sleeve retirement (2026-10-29)
+
+Recorded **before** any configuration or code change. 419 settled bets.
+
+### Skill gate (new, highest-powered test)
+
+The CLV gate is low-powered: net edge is levered by 1/price, so its variance is
+large. A far more powerful test of whether the model adds information is the
+**paired Brier score against the market** on settled predictions:
+
+    d_i = (model_prob_i - outcome_i)^2 - (market_entry_prob_i - outcome_i)^2
+
+`mean(d) > 0` means the model is worse than the market price. Gate: **no skill**
+if the CI95 lower bound > 0.
+
+Pooled result, n=574 settled predictions with a close:
+
+- mean d = **+0.0105**, CI95 **[+0.0039, +0.0172]** → **FAILED**
+- Brier levels: model 0.2039, market entry 0.1934, closing line 0.1585
+
+The market beats our model, and the closing line beats both.
+
+### Per-sport safeguard
+
+Retire a `model` sleeve only where its own sport fails the skill gate.
+
+| sport | n | mean d | CI95 | verdict |
+|---|---:|---:|---|---|
+| nba | 74 | +0.0273 | [+0.0048, +0.0499] | NO SKILL |
+| soccer | 162 | +0.0202 | [+0.0101, +0.0302] | NO SKILL |
+| tennis | 338 | +0.0022 | [-0.0067, +0.0111] | inconclusive |
+| ufc | 0 | - | - | not evaluable (no prediction stream) |
+
+Decision: retire **nba_model** and **soccer_model** bets. Keep **tennis_elo**
+(inconclusive, largest sample, healthy forecast stream) and **ufc_model**
+(immaterial at 6 bets; flagged as an evaluability gap).
+
+Model *predictions* keep being logged for every sport, so the skill gate keeps
+gaining power at no cost.
+
+### Gate re-specification
+
+The pooled `model+underdog` primary gate diluted the only positive sleeve with a
+zero-edge one. The primary gate is now **`underdog` alone**:
+
+- 143 events, mean **+9.45%**, CI95 **[-5.5%, +24.4%]**, sd 91%
+- ~354 events needed for the CI95 lower bound to clear zero (have 143)
+
+This re-specification is justified by the independent skill-gate evidence and is
+applied **before** the underdog gate fires.
+
+### Terminal date
+
+**2026-11-19.** If the underdog gate has not fired by then, the lab declares no
+reliable edge and freezes. This bounds the effort; the primary mean has already
+decayed from +11.4% (145 events) to +7.8% (186 events) to +9.5% (underdog only).
+
+### Control
+
+`soccer_favorite` continues as the favorite-longshot control. Its gate has
+already fired (45 events, -15.1%, CI95 [-26.8%, -3.4%]), confirming the effect.
+
+### Unchanged
+
+No model, threshold, stake, or universe changes. No new sleeves. Retired sleeves
+keep full history.

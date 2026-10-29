@@ -44,6 +44,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             health=health,
             sleeve_rows=sleeves,
             starting_bankroll=sum(float(row["starting"]) for row in sleeves),
+            predictions=ledger.all_predictions(),
         )
         return ledger, health, metrics, html
 

@@ -338,7 +338,7 @@ def cmd_validate_clv(ctx: AppContext, args: argparse.Namespace) -> int:
             and row.get("result") in {"yes", "no"}
         ]
     if not rows:
-        print({"n": 0, "message": "no settled predictions with a close"})
+        print(json.dumps({"n": 0, "message": "no settled predictions with a close"}))
         return 0
     outcomes = [1.0 if row["result"] == "yes" else 0.0 for row in rows]
     entry = [float(row["entry_price"]) for row in rows]
@@ -356,22 +356,77 @@ def cmd_validate_clv(ctx: AppContext, args: argparse.Namespace) -> int:
 
     entry_brier, close_brier = brier(entry), brier(close)
     entry_ll, close_ll = log_loss(entry), log_loss(close)
-    print(
-        {
-            "n": len(rows),
-            "entry_brier": round(entry_brier, 4),
-            "close_brier": round(close_brier, 4),
-            "entry_log_loss": round(entry_ll, 4),
-            "close_log_loss": round(close_ll, 4),
-            "close_better": close_brier < entry_brier,
-            "message": (
-                "closing line is better calibrated; CLV is a valid edge proxy"
-                if close_brier < entry_brier
-                else "closing line is NOT better calibrated; CLV is questionable"
-            ),
-        }
-    )
+    payload: dict[str, Any] = {
+        "n": len(rows),
+        "entry_brier": round(entry_brier, 4),
+        "close_brier": round(close_brier, 4),
+        "entry_log_loss": round(entry_ll, 4),
+        "close_log_loss": round(close_ll, 4),
+        "close_better": close_brier < entry_brier,
+        "message": (
+            "closing line is better calibrated; CLV is a valid edge proxy"
+            if close_brier < entry_brier
+            else "closing line is NOT better calibrated; CLV is questionable"
+        ),
+    }
+    payload["skill"] = _skill_report(rows, outcomes)
+    print(json.dumps(payload))
     return 0
+
+
+def _skill_report(
+    rows: list[dict[str, Any]], outcomes: list[float]
+) -> dict[str, Any]:
+    """Paired Brier: model vs market. mean > 0 means the model is worse."""
+
+    def block(indices: list[int]) -> dict[str, Any]:
+        diffs = [
+            (float(rows[i]["model_prob"]) - outcomes[i]) ** 2
+            - (float(rows[i]["fair_prob"]) - outcomes[i]) ** 2
+            for i in indices
+            if rows[i].get("model_prob") is not None
+            and rows[i].get("fair_prob") is not None
+        ]
+        n = len(diffs)
+        if n < 2:
+            return {"n": n, "mean": None, "ci_low": None, "ci_high": None}
+        mean = sum(diffs) / n
+        var = sum((d - mean) ** 2 for d in diffs) / (n - 1)
+        sem = math.sqrt(var / n)
+        if sem == 0:
+            low = high = mean
+        else:
+            t = _t_critical(n - 1)
+            low, high = mean - t * sem, mean + t * sem
+        return {
+            "n": n,
+            "mean": round(mean, 4),
+            "ci_low": round(low, 4),
+            "ci_high": round(high, 4),
+            "no_skill": low > 0,
+        }
+
+    by_sport: dict[str, dict[str, Any]] = {}
+    sports = sorted({str(rows[i].get("sport") or "unknown") for i in range(len(rows))})
+    for sport in sports:
+        indices = [
+            i for i in range(len(rows)) if str(rows[i].get("sport") or "unknown") == sport
+        ]
+        by_sport[sport] = block(indices)
+    return {"pooled": block(list(range(len(rows)))), "by_sport": by_sport}
+
+
+def _t_critical(df: int) -> float:
+    """Two-sided 95% t critical value without a scipy dependency here."""
+    table = {
+        1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447,
+        7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 15: 2.131, 20: 2.086,
+        30: 2.042, 50: 2.009, 100: 1.984,
+    }
+    for key in sorted(table):
+        if df <= key:
+            return table[key]
+    return 1.96
 
 
 def cmd_history(ctx: AppContext, args: argparse.Namespace) -> int:

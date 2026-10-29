@@ -121,20 +121,20 @@ HTML_TEMPLATE = Template(
   {% if gate_rows %}
   <h2>Decision gates</h2>
   <table>
-    <thead><tr><th>Gate</th><th>Events</th><th>Mean net edge</th><th>CI95</th><th>Status</th></tr></thead>
+    <thead><tr><th>Gate</th><th>n</th><th>Mean</th><th>CI95</th><th>Status</th></tr></thead>
     <tbody>
     {% for row in gate_rows %}
       <tr>
         <td>{{ row.name }}<br><span class="muted">{{ row.note }}</span></td>
-        <td>{{ row.events }}</td>
-        <td class="{{ 'pos' if row.mean >= 0 else 'neg' }}">{{ "%+.1f"|format(row.mean * 100) }}%</td>
-        <td>{% if row.ci_low is not none %}[{{ "%+.1f"|format(row.ci_low * 100) }}%, {{ "%+.1f"|format(row.ci_high * 100) }}%]{% else %}-{% endif %}</td>
-        <td>{% if row.fired %}<span class="tag">FIRED</span>{% else %}<span class="muted">not fired</span>{% endif %}</td>
+        <td>{{ row.n }}</td>
+        <td class="{{ 'pos' if row.mean >= 0 else 'neg' }}">{{ row.mean_display }}</td>
+        <td>{{ row.ci_display }}</td>
+        <td>{% if row.status in ('not fired', 'not established') %}<span class="muted">{{ row.status }}</span>{% else %}<span class="tag">{{ row.status }}</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="muted">Event-clustered: model and underdog sleeves often bet the same event, so bet-level errors understate the variance.</p>
+  <p class="muted">Primary and control are event-clustered net edge. The skill gate is the paired Brier score (model vs market) on settled predictions; positive means the model is worse than the market.</p>
   {% endif %}
 
   <h2>Open bets</h2>
@@ -297,19 +297,54 @@ def _cluster_net_edge(frame: pd.DataFrame) -> dict[str, Any] | None:
     }
 
 
+def _skill_gate(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Paired Brier: model vs market. mean > 0 means the model is worse."""
+    diffs: list[float] = []
+    for row in rows:
+        if row.get("closing_price") is None:
+            continue
+        if row.get("result") not in {"yes", "no"}:
+            continue
+        if row.get("model_prob") is None or row.get("fair_prob") is None:
+            continue
+        outcome = 1.0 if row["result"] == "yes" else 0.0
+        diffs.append(
+            (float(row["model_prob"]) - outcome) ** 2
+            - (float(row["fair_prob"]) - outcome) ** 2
+        )
+    n = len(diffs)
+    if n < 2:
+        return {"n": n, "mean": 0.0, "ci_low": None, "ci_high": None}
+    values = np.asarray(diffs, dtype=float)
+    mean = float(values.mean())
+    sem = float(values.std(ddof=1) / np.sqrt(n))
+    if not np.isfinite(sem) or sem == 0.0:
+        low = high = mean
+    else:
+        low, high = stats.t.interval(0.95, n - 1, loc=mean, scale=sem)
+    return {"n": n, "mean": mean, "ci_low": float(low), "ci_high": float(high)}
+
+
 def _gate_rows(gates: dict[str, Any]) -> list[dict[str, Any]]:
+    def fmt(value: float | None, unit: str) -> str:
+        if value is None:
+            return "-"
+        if unit == "brier":
+            return f"{value:+.4f}"
+        return f"{value * 100:+.1f}%"
+
     rows: list[dict[str, Any]] = []
     primary = gates.get("primary")
     if primary:
         low = primary.get("ci_low")
         rows.append(
             {
-                "name": "primary: model + underdog (live)",
-                "events": primary["n_events"],
+                "name": "primary: underdog (live)",
+                "n": primary["n_events"],
                 "mean": primary["mean"],
-                "ci_low": low,
-                "ci_high": primary.get("ci_high"),
-                "fired": low is not None and low > 0,
+                "mean_display": fmt(primary["mean"], "pct"),
+                "ci_display": f"[{fmt(low, 'pct')}, {fmt(primary.get('ci_high'), 'pct')}]",
+                "status": "FIRED" if (low is not None and low > 0) else "not fired",
                 "note": "fires when CI95 lower bound > 0",
             }
         )
@@ -319,12 +354,30 @@ def _gate_rows(gates: dict[str, Any]) -> list[dict[str, Any]]:
         rows.append(
             {
                 "name": "control: favorite (live)",
-                "events": control["n_events"],
+                "n": control["n_events"],
                 "mean": control["mean"],
-                "ci_low": control.get("ci_low"),
-                "ci_high": high,
-                "fired": high is not None and high < 0,
+                "mean_display": fmt(control["mean"], "pct"),
+                "ci_display": (
+                    f"[{fmt(control.get('ci_low'), 'pct')}, {fmt(high, 'pct')}]"
+                ),
+                "status": "FIRED" if (high is not None and high < 0) else "not fired",
                 "note": "fires when CI95 upper bound < 0",
+            }
+        )
+    skill = gates.get("skill")
+    if skill:
+        low = skill.get("ci_low")
+        rows.append(
+            {
+                "name": "skill: model vs market (paired Brier)",
+                "n": skill["n"],
+                "mean": skill["mean"],
+                "mean_display": fmt(skill["mean"], "brier"),
+                "ci_display": f"[{fmt(low, 'brier')}, {fmt(skill.get('ci_high'), 'brier')}]",
+                "status": (
+                    "NO SKILL" if (low is not None and low > 0) else "not established"
+                ),
+                "note": "positive = model worse than market",
             }
         )
     return rows
@@ -508,6 +561,7 @@ def build_report(
     health: dict[str, Any] | None = None,
     sleeve_rows: list[dict[str, Any]] | None = None,
     starting_bankroll: float | None = None,
+    predictions: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], str]:
     frame = pd.DataFrame(bets)
     settled = _settled_frame(bets)
@@ -521,7 +575,7 @@ def build_report(
         live_settled = settled
     live_metrics = _metrics_for(live_settled, ctx)
     if "rule" in live_settled.columns:
-        primary_frame = live_settled[live_settled["rule"].isin(["model", "underdog"])]
+        primary_frame = live_settled[live_settled["rule"] == "underdog"]
         control_frame = live_settled[live_settled["rule"] == "favorite"]
     else:
         primary_frame = live_settled.iloc[0:0]
@@ -530,6 +584,7 @@ def build_report(
         {
             "primary": _cluster_net_edge(primary_frame),
             "control": _cluster_net_edge(control_frame),
+            "skill": _skill_gate(predictions or []),
         }
     )
     if frame.empty:
@@ -640,25 +695,21 @@ def _markdown(metrics: dict[str, Any], by_sleeve: list[dict[str, Any]]) -> str:
             "",
             "## Decision gates (event-clustered net edge)",
             "",
-            "| Gate | Events | Mean net edge | CI95 | Status |",
+            "| Gate | n | Mean | CI95 | Status |",
             "|---|---:|---:|---|---|",
         ]
     )
     for row in metrics.get("gate_rows", []):
-        if row["ci_low"] is None:
-            ci = "-"
-        else:
-            ci = f"[{row['ci_low'] * 100:+.1f}%, {row['ci_high'] * 100:+.1f}%]"
-        status = "FIRED" if row["fired"] else "not fired"
         lines.append(
-            f"| {row['name']} | {row['events']} | {row['mean'] * 100:+.1f}% | "
-            f"{ci} | {status} |"
+            f"| {row['name']} | {row['n']} | {row['mean_display']} | "
+            f"{row['ci_display']} | {row['status']} |"
         )
     lines.extend(
         [
             "",
-            "Event-clustered: model and underdog sleeves often bet the same event, "
-            "so bet-level errors understate the variance.",
+            "Primary and control are event-clustered net edge. The skill gate is "
+            "the paired Brier score (model vs market) on settled predictions; "
+            "positive means the model is worse than the market.",
         ]
     )
     lines.extend(
@@ -677,6 +728,7 @@ def write_reports(
     health: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     bets = ledger.all_bets()
+    predictions = ledger.all_predictions()
     health = health or cycle_health(ledger.last_cycle())
     sleeve_rows = ledger.sleeve_rows()
     starting = sum(float(row["starting"]) for row in sleeve_rows)
@@ -688,6 +740,7 @@ def write_reports(
         health=health,
         sleeve_rows=sleeve_rows,
         starting_bankroll=starting,
+        predictions=predictions,
     )
     ctx.reports_dir.mkdir(parents=True, exist_ok=True)
     (ctx.reports_dir / "latest.html").write_text(html, encoding="utf-8")

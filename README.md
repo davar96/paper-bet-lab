@@ -40,17 +40,29 @@ honestly; it does not create an edge.
 
 ## Capital model
 
-Each sport+rule sleeve starts with **€100 of virtual capital**:
+Each sport+rule sleeve starts with **€100 of virtual capital**.
 
-- `tennis_elo`, `tennis_favorite`, `tennis_underdog`
-- `nba_model`, `nba_favorite`, `nba_underdog`
-- `soccer_model`, `soccer_favorite`, `soccer_underdog`
-- `ufc_model`, `ufc_favorite`, `ufc_underdog`
-- `soccer_v2_model`, `tennis_v2_model` (research arms)
+**Live sleeves:**
+
+- `tennis_elo` (model), `tennis_underdog`
+- `nba_underdog`
+- `soccer_favorite` (control), `soccer_underdog`
+- `ufc_model`, `ufc_underdog`
+
+**Retired (frozen, history kept):** `nba_model`, `soccer_model`,
+`nba_favorite`, `tennis_favorite`, `ufc_favorite`, `soccer_v2_model`,
+`tennis_v2_model`.
 
 `model` bets require a model edge and positive EV after fees. `favorite` and
 `underdog` are market controls at the ask. Soccer favorite/underdog use the two
 teams, not the draw; the model sleeve may pick a draw.
+
+Retirement is decided by pre-registered gates, never by P&L. See
+`PREREGISTRATION.md`: favorites were retired on a pooled CLV rule, the v2 arms
+on a failed backtest entry gate, and `nba_model`/`soccer_model` on the paired
+Brier skill gate (the model is significantly worse than the market there).
+Model *predictions* keep being logged for every sport so the skill gate keeps
+gaining power even where the betting is retired.
 
 The current 8 tennis bets were migrated into `tennis_elo` and
 `tennis_favorite`; no ledger reset was performed.
@@ -109,7 +121,9 @@ Edit `config.yaml`:
 
 - `bankroll.stake`: flat stake, default €1.
 - `sleeves.starting`: virtual starting capital per sleeve, default €100.
-- `sleeves.rules`: enabled rules, currently `model`, `favorite`, `underdog`.
+- `sleeves.rules`: default enabled rules, currently `underdog` (per-sport
+  overrides in `sports.<sport>.rules` re-enable `model` for tennis and UFC and
+  `favorite` for soccer's control).
 - `sleeves.stop_below`: stop a sleeve below this balance, default €50.
 - `strategy.min_edge`: minimum model edge over the fair market probability.
 - `strategy.min_ev`: minimum expected value after Kalshi fees.
