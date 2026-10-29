@@ -474,3 +474,30 @@ already fired (45 events, -15.1%, CI95 [-26.8%, -3.4%]), confirming the effect.
 
 No model, threshold, stake, or universe changes. No new sleeves. Retired sleeves
 keep full history.
+
+## UFC prediction gap: diagnosis (2026-10-29)
+
+`ufc_model` had no prediction stream, which looked like a logging bug. It is not.
+
+- UFC events parse correctly (13 fights for the 2026-10-31 card, 2 markets
+  each) and the model produces probabilities for them.
+- They are filtered out by `lookahead_hours: 48`: the card runs early-Sunday
+  UTC (2026-11-01 04:00-06:20), i.e. ~58 hours out at the time of diagnosis.
+  It enters the window on 2026-10-30 ~04:00 UTC.
+- Prediction logging only began 2026-10-24 23:57, after the previous card's
+  bets were placed, so UFC has no historical prediction stream either.
+
+Two real consequences:
+
+1. **The per-day cap throttles UFC.** `max_bets_per_day: 5` is per sleeve per
+   day, and a card is ~13 fights on one day. Observed: `ufc_favorite` and
+   `ufc_underdog` both placed exactly 5/card. Predictions are not capped (all
+   13 log), so the skill gate is unaffected, but the underdog sleeve -- which
+   feeds the primary gate -- loses most of its UFC sample.
+2. **`ufc_model` cannot be evaluated before the terminal date.** ~13
+   predictions/card at ~1 card/week gives ~39 by 2026-11-19, well short of a
+   usable per-sport CI. Absent demonstrated skill, it is retired by default at
+   the terminal date.
+
+No betting-universe change was made: the cap stays at 5. Raising it for UFC
+would be a separate pre-registered change.
