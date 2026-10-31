@@ -1,25 +1,25 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1383.88
-- Realized P&L: -5.63
-- ROI: -1.2%
+- Paper bankroll: 1384.28
+- Realized P&L: -4.18
+- ROI: -0.9%
 - Void fees: +0.11 (void stakes excluded from the ROI denominator)
-- CLV: -0.0 pp (valid n=483, invalid n=0)
-- CLV ratio of means: -0.0 pp
+- CLV: +0.0 pp (valid n=484, invalid n=0)
+- CLV ratio of means: +0.0 pp
 - CLV median: -0.5 pp
-- CLV CI95 (event-clustered): [-0.8, +0.4] pp (events=243)
-- Net edge, mean of ratios (levered by cheap contracts): -1.3% (n=483)
-- Net edge ratio of means: -4.1%
+- CLV CI95 (event-clustered): [-0.8, +0.4] pp (events=244)
+- Net edge, mean of ratios (levered by cheap contracts): -1.3% (n=484)
+- Net edge ratio of means: -4.0%
 - Net edge median: -5.1%
-- Live CLV: -0.0 pp (valid n=294, invalid n=0)
-- Live net edge, mean of ratios (levered by cheap contracts): -2.8% (n=294)
+- Live CLV: -0.0 pp (valid n=295, invalid n=0)
+- Live net edge, mean of ratios (levered by cheap contracts): -2.8% (n=295)
 - Live net edge ratio of means: -4.5%
 - Live net edge median: -5.9%
-- Settled: 484
-- Open: 10
-- Win rate: 42.0%
-- Brier: 0.220
+- Settled: 485
+- Open: 11
+- Win rate: 42.1%
+- Brier: 0.221
 
 ## Sleeves
 
@@ -38,7 +38,7 @@
 | tennis_v2_model (retired) | tennis | multiple | model | 15 | 0 | 15.00 | -5.07 | -33.8% | -0.8 pp (15) | -0.5 pp | -5.9% (15) | -5.5% | -5.0% | 0.254 |
 | ufc_favorite (retired) | ufc | ufc | favorite | 10 | 0 | 10.00 | +4.78 | +47.8% | -0.5 pp (10) | -0.5 pp | -3.6% (10) | -3.3% | -3.7% | 0.217 |
 | ufc_model | ufc | ufc | model | 9 | 4 | 9.00 | -1.95 | -21.6% | -1.1 pp (8) | -1.0 pp | -8.9% (8) | -7.9% | -7.4% | 0.224 |
-| ufc_underdog | ufc | ufc | underdog | 14 | 4 | 14.00 | -9.11 | -65.1% | -0.8 pp (14) | -0.5 pp | -8.2% (14) | -7.2% | -7.6% | 0.172 |
+| ufc_underdog | ufc | ufc | underdog | 15 | 5 | 15.00 | -7.66 | -51.1% | -0.6 pp (15) | -0.5 pp | -7.6% (15) | -6.5% | -7.3% | 0.185 |
 
 Net edge is CLV / entry price minus the entry fee. The per-bet mean of ratios is levered by cheap contracts; the ratio of means and the median are the honest headline. CLV uses valid closes only (clv_valid = 1); in-play and legacy NULL rows are excluded.
 
@@ -46,7 +46,7 @@ Net edge is CLV / entry price minus the entry fee. The per-bet mean of ratios is
 
 | Gate | n | Events | Mean (clustered) | Ratio of means | Median | CI95 | Status |
 |---|---:|---:|---:|---:|---:|---|---|
-| primary: underdog (live) | 176 | 176 | -0.6% | -1.9% | -6.4% | [-5.0%, +3.8%] | not fired |
+| primary: underdog (live) | 177 | 177 | -0.6% | -1.8% | -6.4% | [-5.0%, +3.8%] | not fired |
 | control: favorite (live) | 55 | 55 | -7.9% | -8.1% | -4.0% | [-11.6%, -4.3%] | FIRED |
 | skill: model vs market (paired Brier) | 750 | 228 | +0.0135 | - | +0.0074 | [+0.0027, +0.0243] | NO SKILL |
 | skill: nba (nba-elo-v1.0) | 102 | 51 | +0.0282 | - | +0.0173 | [+0.0011, +0.0553] | NO SKILL |
@@ -62,9 +62,9 @@ Primary and control are net edge on valid closes, clustered by event; their mean
 
 | Leg | n | Staked | P&L | ROI |
 |---|---:|---:|---:|---:|
-| Taker at ask (actual) | 461 | 461.00 | -5.30 | -1.2% |
-| Taker at bid | 461 | 461.00 | +10.64 | +2.3% |
-| Maker at bid | 461 | 461.00 | +24.87 | +5.4% |
+| Taker at ask (actual) | 462 | 462.00 | -3.85 | -0.8% |
+| Taker at bid | 462 | 462.00 | +12.16 | +2.6% |
+| Maker at bid | 462 | 462.00 | +26.42 | +5.7% |
 
 paper maker fills are unverifiable; the quoted bid may never have traded
 Skipped: 20 settled rows with no entry bid, 0 unusable rows.
