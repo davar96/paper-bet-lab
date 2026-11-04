@@ -8,7 +8,7 @@
     "Las Palmas": 1428.927553796224,
     "Espanol": 1459.5014617945324,
     "Getafe": 1486.336155751253,
-    "La Coruna": 1483.5131989118738,
+    "La Coruna": 1491.9713096946916,
     "Sociedad": 1524.6418963562505,
     "Vallecano": 1519.0760268437507,
     "Valencia": 1488.2421328577573,
@@ -22,7 +22,7 @@
     "Real Madrid": 1711.8723681289011,
     "Eibar": 1475.8801198248775,
     "Granada": 1425.1623498125775,
-    "Osasuna": 1462.8127901830771,
+    "Osasuna": 1454.3546794002593,
     "Alaves": 1473.7765309097488,
     "Leganes": 1478.5411981339125,
     "Girona": 1476.1206020726238,
@@ -42,7 +42,7 @@
     "Las Palmas": 190,
     "Espanol": 353,
     "Getafe": 391,
-    "La Coruna": 124,
+    "La Coruna": 125,
     "Sociedad": 429,
     "Vallecano": 276,
     "Valencia": 429,
@@ -56,7 +56,7 @@
     "Real Madrid": 429,
     "Eibar": 228,
     "Granada": 228,
-    "Osasuna": 314,
+    "Osasuna": 315,
     "Alaves": 353,
     "Leganes": 190,
     "Girona": 228,
@@ -69,5 +69,5 @@
     "Oviedo": 38,
     "Santander": 11
   },
-  "generated_at": "2026-11-03T05:07:40.342916+00:00"
+  "generated_at": "2026-11-04T05:07:36.339873+00:00"
 }
