@@ -39,7 +39,7 @@
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated 2026-11-10 23:00 UTC · models multi-sport · state 2026-11-10T05:07:42.725741+00:00 · paper only, no real money.
+    Generated 2026-11-10 23:16 UTC · models multi-sport · state 2026-11-10T05:07:42.725741+00:00 · paper only, no real money.
   </div>
 
 
@@ -49,7 +49,7 @@
 
 
   <div class="banner ok">
-    <strong>Models fresh</strong> — Oldest model state is 17.9 hours old.
+    <strong>Models fresh</strong> — Oldest model state is 18.1 hours old.
   </div>
 
 
@@ -124,6 +124,19 @@
     </tbody>
   </table>
   <p class="muted">Entry is Unibet's own price. <strong>CLV price</strong> compares it with Unibet's closing price and is the gate's primary measure; <strong>CLV prob</strong> is whether the sharp fair price moved toward the selection and is the secondary. <strong>vs sharp</strong> compares Unibet with Pinnacle and is mostly the book's margin — it is shown for diagnosis and never satisfies the gate.</p>
+
+
+
+  <h3>Candidate-level CLV</h3>
+  <div class="cards">
+    <div class="card"><div class="label">Candidates</div><div class="value">444</div><div class="muted">0 with a stored close</div></div>
+    <div class="card"><div class="label">Candidate close coverage</div><div class="value neg">0%</div><div class="muted">gate needs 80%</div></div>
+    <div class="card"><div class="label">Candidate CLV price, Unibet to Unibet</div><div class="value ">-</div><div class="muted">n=0</div></div>
+    <div class="card"><div class="label">Candidate CLV price CI95 (event-clustered)</div><div class="value">-</div></div>
+    <div class="card"><div class="label">Candidate CLV prob (descriptive)</div><div class="value">-</div><div class="muted">n=0</div></div>
+  </div>
+  <p class="muted">Measured on every candidate with a stored Unibet close, not only on the bets that settled. <strong>CLV prob</strong> is mechanically positive here — the rule already requires <code>p_fair &gt; 1/price</code>, so the close beats the entry by construction — and only <strong>CLV price</strong> decides the gate.</p>
+
 
 
   <h2>Bankroll</h2>
