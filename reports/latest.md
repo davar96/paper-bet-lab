@@ -1,7 +1,7 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1331.14
+- Paper bankroll: 1325.91
 - Realized P&L: -35.29
 - ROI: -4.1%
 - Void fees: +0.11 (void stakes excluded from the ROI denominator)
@@ -17,7 +17,7 @@
 - Live net edge ratio of means: -5.6%
 - Live net edge median: -6.3%
 - Settled: 857
-- Open: 32
+- Open: 37
 - Win rate: 39.7%
 - Brier: 0.215
 
@@ -28,13 +28,13 @@
 | nba_favorite (retired) | nba | nba | favorite | 35 | 0 | 35.00 | -1.91 | -5.5% | -4.7 pp (35) | -1.5 pp | -8.6% (35) | -9.3% | -4.9% | 0.202 |
 | nba_model (retired) | nba | nba | model | 45 | 0 | 44.00 | -7.80 | -17.7% | +3.5 pp (45) | +0.5 pp | +12.0% (45) | +4.1% | -2.9% | 0.235 |
 | nba_underdog | nba | nba | underdog | 151 | 4 | 151.00 | -37.41 | -24.8% | +0.9 pp (151) | -0.5 pp | -0.7% (151) | -2.3% | -6.4% | 0.184 |
-| soccer_favorite | soccer | multiple | favorite | 99 | 6 | 99.00 | -3.27 | -3.3% | -1.6 pp (99) | -0.5 pp | -6.1% (99) | -6.4% | -4.0% | 0.243 |
+| soccer_favorite | soccer | multiple | favorite | 99 | 8 | 99.00 | -3.27 | -3.3% | -1.6 pp (99) | -0.5 pp | -6.1% (99) | -6.4% | -4.0% | 0.243 |
 | soccer_model (retired) | soccer | multiple | model | 34 | 0 | 32.00 | +1.13 | +3.5% | +1.7 pp (34) | -0.5 pp | +9.0% (34) | +0.2% | -3.2% | 0.171 |
-| soccer_underdog | soccer | multiple | underdog | 98 | 7 | 98.00 | +14.76 | +15.1% | -0.3 pp (98) | -0.5 pp | -6.6% (98) | -6.6% | -7.9% | 0.200 |
+| soccer_underdog | soccer | multiple | underdog | 98 | 9 | 98.00 | +14.76 | +15.1% | -0.3 pp (98) | -0.5 pp | -6.6% (98) | -6.6% | -7.9% | 0.200 |
 | soccer_v2_model (retired) | soccer | multiple | model | 15 | 0 | 15.00 | -4.05 | -27.0% | -0.1 pp (15) | -0.5 pp | -7.0% (15) | -5.9% | -7.1% | 0.157 |
 | tennis_elo | tennis | multiple | model | 120 | 1 | 120.00 | +20.97 | +17.5% | -0.4 pp (120) | -0.5 pp | -4.7% (120) | -4.9% | -5.1% | 0.251 |
 | tennis_favorite (retired) | tennis | multiple | favorite | 35 | 0 | 35.00 | -3.55 | -10.2% | -0.7 pp (35) | -0.5 pp | -3.2% (35) | -3.2% | -3.6% | 0.235 |
-| tennis_underdog | tennis | multiple | underdog | 133 | 1 | 133.00 | -0.46 | -0.3% | -0.6 pp (133) | -0.5 pp | -7.1% (133) | -6.9% | -6.4% | 0.209 |
+| tennis_underdog | tennis | multiple | underdog | 133 | 2 | 133.00 | -0.46 | -0.3% | -0.6 pp (133) | -0.5 pp | -7.1% (133) | -6.9% | -6.4% | 0.209 |
 | tennis_v2_model (retired) | tennis | multiple | model | 15 | 0 | 15.00 | -5.07 | -33.8% | -0.8 pp (15) | -0.5 pp | -5.9% (15) | -5.5% | -5.0% | 0.254 |
 | ufc_favorite (retired) | ufc | ufc | favorite | 10 | 0 | 10.00 | +4.78 | +47.8% | -0.5 pp (10) | -0.5 pp | -3.6% (10) | -3.3% | -3.7% | 0.217 |
 | ufc_model | ufc | ufc | model | 23 | 5 | 23.00 | -7.86 | -34.2% | -0.8 pp (23) | -0.5 pp | -7.7% (23) | -7.2% | -6.5% | 0.257 |
