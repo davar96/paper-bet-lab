@@ -1,25 +1,25 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1362.47
-- Realized P&L: -33.32
-- ROI: -3.2%
+- Paper bankroll: 1353.17
+- Realized P&L: -39.51
+- ROI: -3.8%
 - Void fees: +0.11 (void stakes excluded from the ROI denominator)
-- CLV: -0.3 pp (valid n=1037, invalid n=0)
+- CLV: -0.3 pp (valid n=1049, invalid n=0)
 - CLV ratio of means: -0.7 pp
 - CLV median: -0.5 pp
-- CLV CI95 (event-clustered): [-0.7, -0.1] pp (events=640)
-- Net edge, mean of ratios (levered by cheap contracts): -4.2% (n=1037)
+- CLV CI95 (event-clustered): [-0.7, -0.1] pp (events=649)
+- Net edge, mean of ratios (levered by cheap contracts): -4.2% (n=1049)
 - Net edge ratio of means: -5.2%
 - Net edge median: -5.6%
-- Live CLV: -0.3 pp (valid n=848, invalid n=0)
-- Live net edge, mean of ratios (levered by cheap contracts): -5.4% (n=848)
+- Live CLV: -0.3 pp (valid n=860, invalid n=0)
+- Live net edge, mean of ratios (levered by cheap contracts): -5.4% (n=860)
 - Live net edge ratio of means: -5.6%
 - Live net edge median: -6.3%
-- Settled: 1039
-- Open: 4
-- Win rate: 39.7%
-- Brier: 0.215
+- Settled: 1051
+- Open: 7
+- Win rate: 39.5%
+- Brier: 0.214
 
 ## Sleeves
 
@@ -27,10 +27,10 @@
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | nba_favorite (retired) | nba | nba | favorite | 35 | 0 | 35.00 | -1.91 | -5.5% | -4.7 pp (35) | -1.5 pp | -8.6% (35) | -9.3% | -4.9% | 0.202 |
 | nba_model (retired) | nba | nba | model | 45 | 0 | 44.00 | -7.80 | -17.7% | +3.5 pp (45) | +0.5 pp | +12.0% (45) | +4.1% | -2.9% | 0.235 |
-| nba_underdog | nba | nba | underdog | 193 | 4 | 193.00 | -26.22 | -13.6% | +0.7 pp (193) | -0.5 pp | -1.8% (193) | -3.0% | -6.3% | 0.198 |
-| soccer_favorite | soccer | multiple | favorite | 152 | 0 | 152.00 | -4.19 | -2.8% | -1.3 pp (151) | -0.5 pp | -5.7% (151) | -5.7% | -3.9% | 0.238 |
+| nba_underdog | nba | nba | underdog | 199 | 3 | 199.00 | -29.75 | -14.9% | +0.6 pp (199) | -0.5 pp | -2.0% (199) | -3.1% | -6.3% | 0.197 |
+| soccer_favorite | soccer | multiple | favorite | 155 | 2 | 155.00 | -3.67 | -2.4% | -1.3 pp (154) | -0.5 pp | -5.8% (154) | -5.8% | -4.0% | 0.238 |
 | soccer_model (retired) | soccer | multiple | model | 34 | 0 | 32.00 | +1.13 | +3.5% | +1.7 pp (34) | -0.5 pp | +9.0% (34) | +0.2% | -3.2% | 0.171 |
-| soccer_underdog | soccer | multiple | underdog | 152 | 0 | 152.00 | +6.62 | +4.4% | -0.4 pp (151) | -0.5 pp | -7.5% (151) | -7.2% | -8.6% | 0.188 |
+| soccer_underdog | soccer | multiple | underdog | 155 | 2 | 155.00 | +3.44 | +2.2% | -0.3 pp (154) | -0.5 pp | -7.3% (154) | -7.0% | -8.4% | 0.185 |
 | soccer_v2_model (retired) | soccer | multiple | model | 15 | 0 | 15.00 | -4.05 | -27.0% | -0.1 pp (15) | -0.5 pp | -7.0% (15) | -5.9% | -7.1% | 0.157 |
 | tennis_elo | tennis | multiple | model | 127 | 0 | 127.00 | +25.50 | +20.1% | -0.3 pp (127) | -0.5 pp | -4.6% (127) | -4.7% | -5.1% | 0.248 |
 | tennis_favorite (retired) | tennis | multiple | favorite | 35 | 0 | 35.00 | -3.55 | -10.2% | -0.7 pp (35) | -0.5 pp | -3.2% (35) | -3.2% | -3.6% | 0.235 |
@@ -46,12 +46,12 @@ Net edge is CLV / entry price minus the entry fee. The per-bet mean of ratios is
 
 | Gate | n | Events | Mean (clustered) | Ratio of means | Median | CI95 | Status |
 |---|---:|---:|---:|---:|---:|---|---|
-| primary: underdog (live) | 542 | 542 | -5.3% | -5.5% | -6.7% | [-6.9%, -3.8%] | not fired |
-| control: favorite (live) | 151 | 151 | -5.7% | -5.7% | -3.9% | [-7.1%, -4.2%] | FIRED |
-| skill: model vs market (paired Brier) | 1995 | 769 | +0.0142 | - | +0.0078 | [+0.0083, +0.0201] | NO SKILL |
-| skill: nba (nba-elo-v1.0) | 510 | 255 | +0.0184 | - | +0.0108 | [+0.0075, +0.0293] | NO SKILL |
+| primary: underdog (live) | 551 | 551 | -5.3% | -5.5% | -6.7% | [-6.9%, -3.8%] | not fired |
+| control: favorite (live) | 154 | 154 | -5.8% | -5.8% | -4.0% | [-7.2%, -4.3%] | FIRED |
+| skill: model vs market (paired Brier) | 2022 | 781 | +0.0140 | - | +0.0076 | [+0.0081, +0.0198] | NO SKILL |
+| skill: nba (nba-elo-v1.0) | 528 | 264 | +0.0177 | - | +0.0106 | [+0.0070, +0.0283] | NO SKILL |
 | skill: soccer (soccer-dc-v2.0) | 87 | 29 | +0.0283 | - | +0.0294 | [+0.0073, +0.0493] | NO SKILL |
-| skill: soccer (soccer-elo-v1.0) | 639 | 213 | +0.0063 | - | +0.0041 | [+0.0003, +0.0122] | NO SKILL |
+| skill: soccer (soccer-elo-v1.0) | 648 | 216 | +0.0063 | - | +0.0043 | [+0.0004, +0.0122] | NO SKILL |
 | skill: tennis (elo-v1.0) | 545 | 273 | +0.0081 | - | +0.0072 | [-0.0029, +0.0191] | not established |
 | skill: tennis (tennis-v2.0) | 166 | 83 | +0.0046 | - | -0.0076 | [-0.0136, +0.0228] | not established |
 | skill: ufc (ufc-elo-v1.0) | 48 | 24 | +0.1005 | - | +0.1059 | [+0.0409, +0.1600] | NO SKILL |
@@ -62,9 +62,9 @@ Primary and control are net edge on valid closes, clustered by event; their mean
 
 | Leg | n | Staked | P&L | ROI |
 |---|---:|---:|---:|---:|
-| Taker at ask (actual) | 1016 | 1016.00 | -32.99 | -3.2% |
-| Taker at bid | 1016 | 1016.00 | +3.94 | +0.4% |
-| Maker at bid | 1016 | 1016.00 | +36.20 | +3.6% |
+| Taker at ask (actual) | 1028 | 1028.00 | -39.18 | -3.8% |
+| Taker at bid | 1028 | 1028.00 | -2.03 | -0.2% |
+| Maker at bid | 1028 | 1028.00 | +30.64 | +3.0% |
 
 paper maker fills are unverifiable; the quoted bid may never have traded
 Skipped: 20 settled rows with no entry bid, 0 unusable rows.
