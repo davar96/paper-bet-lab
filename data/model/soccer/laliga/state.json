@@ -6,8 +6,8 @@
     "Sevilla": 1510.624668370966,
     "Ath Madrid": 1657.5830562232052,
     "Las Palmas": 1428.927553796224,
-    "Espanol": 1473.5152877249366,
-    "Getafe": 1470.0033845940827,
+    "Espanol": 1471.568524838038,
+    "Getafe": 1471.9501474809813,
     "La Coruna": 1476.9934810291898,
     "Sociedad": 1508.119975218509,
     "Vallecano": 1512.6125712604198,
@@ -40,8 +40,8 @@
     "Sevilla": 432,
     "Ath Madrid": 432,
     "Las Palmas": 190,
-    "Espanol": 355,
-    "Getafe": 393,
+    "Espanol": 356,
+    "Getafe": 394,
     "La Coruna": 128,
     "Sociedad": 432,
     "Vallecano": 279,
@@ -69,5 +69,5 @@
     "Oviedo": 38,
     "Santander": 14
   },
-  "generated_at": "2026-12-01T05:07:39.245246+00:00"
+  "generated_at": "2026-12-02T05:07:41.311118+00:00"
 }
