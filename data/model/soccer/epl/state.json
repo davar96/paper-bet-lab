@@ -11,7 +11,7 @@
     "Leicester": 1418.7168932041586,
     "Sunderland": 1473.5202433530758,
     "Man United": 1520.6766310621497,
-    "Tottenham": 1498.695703416108,
+    "Tottenham": 1496.8977592330623,
     "Crystal Palace": 1430.3309857974548,
     "Norwich": 1443.6531052636788,
     "West Ham": 1483.0284183356098,
@@ -28,7 +28,7 @@
     "Brighton": 1578.9581409229354,
     "Huddersfield": 1469.597485225379,
     "Cardiff": 1487.650593501343,
-    "Fulham": 1500.5422567285498,
+    "Fulham": 1502.3402009115955,
     "Wolves": 1411.1343541306799,
     "Sheffield United": 1407.9266283557374,
     "Leeds": 1543.9926539819967,
@@ -48,7 +48,7 @@
     "Leicester": 342,
     "Sunderland": 127,
     "Man United": 431,
-    "Tottenham": 430,
+    "Tottenham": 431,
     "Crystal Palace": 431,
     "Norwich": 114,
     "West Ham": 418,
@@ -65,7 +65,7 @@
     "Brighton": 355,
     "Huddersfield": 76,
     "Cardiff": 38,
-    "Fulham": 240,
+    "Fulham": 241,
     "Wolves": 304,
     "Sheffield United": 114,
     "Leeds": 165,
@@ -75,5 +75,5 @@
     "Ipswich": 51,
     "Coventry": 13
   },
-  "generated_at": "2026-12-04T05:07:39.479024+00:00"
+  "generated_at": "2026-12-05T05:07:38.952795+00:00"
 }
