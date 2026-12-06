@@ -2,7 +2,7 @@
   "k_factor": 20.0,
   "home_advantage": 100.0,
   "ratings": {
-    "Detroit Pistons": 1644.406341123293,
+    "Detroit Pistons": 1625.7237854483203,
     "Atlanta Hawks": 1599.064643829945,
     "Chicago Bulls": 1404.8732302978474,
     "Cleveland Cavaliers": 1510.9928886870946,
@@ -10,7 +10,7 @@
     "New Orleans Pelicans": 1359.9396134573456,
     "Washington Wizards": 1310.3356750508174,
     "Orlando Magic": 1538.3161854169673,
-    "Boston Celtics": 1641.711906019254,
+    "Boston Celtics": 1660.3944616942267,
     "Philadelphia 76ers": 1610.1816281956258,
     "Brooklyn Nets": 1331.5695870777156,
     "Utah Jazz": 1307.0906493144714,
@@ -24,8 +24,8 @@
     "New York Knicks": 1553.285407422387,
     "Milwaukee Bucks": 1357.9132721272751,
     "Oklahoma City Thunder": 1567.1300613240899,
-    "San Antonio Spurs": 1693.3639905317802,
-    "Dallas Mavericks": 1470.0602584593598,
+    "San Antonio Spurs": 1702.241802263024,
+    "Dallas Mavericks": 1461.182446728116,
     "Phoenix Suns": 1484.2839433119052,
     "Portland Trail Blazers": 1609.9372689303082,
     "LA Clippers": 1417.9933167882075,
@@ -34,7 +34,7 @@
     "Los Angeles Lakers": 1659.3407772977066
   },
   "matches": {
-    "Detroit Pistons": 896,
+    "Detroit Pistons": 897,
     "Atlanta Hawks": 898,
     "Chicago Bulls": 896,
     "Cleveland Cavaliers": 897,
@@ -42,7 +42,7 @@
     "New Orleans Pelicans": 905,
     "Washington Wizards": 903,
     "Orlando Magic": 900,
-    "Boston Celtics": 904,
+    "Boston Celtics": 905,
     "Philadelphia 76ers": 907,
     "Brooklyn Nets": 903,
     "Utah Jazz": 905,
@@ -56,8 +56,8 @@
     "New York Knicks": 897,
     "Milwaukee Bucks": 905,
     "Oklahoma City Thunder": 902,
-    "San Antonio Spurs": 901,
-    "Dallas Mavericks": 905,
+    "San Antonio Spurs": 902,
+    "Dallas Mavericks": 906,
     "Phoenix Suns": 904,
     "Portland Trail Blazers": 906,
     "LA Clippers": 903,
@@ -65,5 +65,5 @@
     "Minnesota Timberwolves": 897,
     "Los Angeles Lakers": 903
   },
-  "generated_at": "2026-12-05T05:07:37.965627+00:00"
+  "generated_at": "2026-12-06T05:07:45.443404+00:00"
 }
