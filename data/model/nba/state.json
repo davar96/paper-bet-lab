@@ -3,14 +3,14 @@
   "home_advantage": 100.0,
   "ratings": {
     "Detroit Pistons": 1625.7237854483203,
-    "Atlanta Hawks": 1599.064643829945,
+    "Atlanta Hawks": 1582.9424959374169,
     "Chicago Bulls": 1382.1465253925633,
     "Cleveland Cavaliers": 1493.625765203428,
     "Golden State Warriors": 1467.9912700642608,
     "New Orleans Pelicans": 1348.68141751227,
     "Washington Wizards": 1331.9543515190414,
     "Orlando Magic": 1555.6833089006338,
-    "Boston Celtics": 1660.3944616942267,
+    "Boston Celtics": 1676.5166095867548,
     "Philadelphia 76ers": 1610.1816281956258,
     "Brooklyn Nets": 1354.2962919829997,
     "Utah Jazz": 1320.4573816826305,
@@ -35,14 +35,14 @@
   },
   "matches": {
     "Detroit Pistons": 897,
-    "Atlanta Hawks": 898,
+    "Atlanta Hawks": 899,
     "Chicago Bulls": 897,
     "Cleveland Cavaliers": 898,
     "Golden State Warriors": 897,
     "New Orleans Pelicans": 906,
     "Washington Wizards": 904,
     "Orlando Magic": 901,
-    "Boston Celtics": 905,
+    "Boston Celtics": 906,
     "Philadelphia 76ers": 907,
     "Brooklyn Nets": 904,
     "Utah Jazz": 906,
@@ -65,5 +65,5 @@
     "Minnesota Timberwolves": 898,
     "Los Angeles Lakers": 904
   },
-  "generated_at": "2026-12-08T05:07:44.693830+00:00"
+  "generated_at": "2026-12-09T05:07:45.300360+00:00"
 }
