@@ -20,11 +20,11 @@
     "Indiana Pacers": 1407.8987756913762,
     "Denver Nuggets": 1576.5000975547102,
     "Houston Rockets": 1661.5453713248648,
-    "Memphis Grizzlies": 1504.5517422567414,
+    "Memphis Grizzlies": 1493.7288495379166,
     "New York Knicks": 1531.6667309541629,
     "Milwaukee Bucks": 1344.546539759116,
     "Oklahoma City Thunder": 1554.1633811977624,
-    "San Antonio Spurs": 1702.241802263024,
+    "San Antonio Spurs": 1713.0646949818488,
     "Dallas Mavericks": 1461.182446728116,
     "Phoenix Suns": 1479.4049089286832,
     "Portland Trail Blazers": 1587.058884040721,
@@ -52,11 +52,11 @@
     "Indiana Pacers": 903,
     "Denver Nuggets": 903,
     "Houston Rockets": 904,
-    "Memphis Grizzlies": 905,
+    "Memphis Grizzlies": 906,
     "New York Knicks": 898,
     "Milwaukee Bucks": 906,
     "Oklahoma City Thunder": 903,
-    "San Antonio Spurs": 902,
+    "San Antonio Spurs": 903,
     "Dallas Mavericks": 906,
     "Phoenix Suns": 905,
     "Portland Trail Blazers": 907,
@@ -65,5 +65,5 @@
     "Minnesota Timberwolves": 898,
     "Los Angeles Lakers": 904
   },
-  "generated_at": "2026-12-09T05:07:45.300360+00:00"
+  "generated_at": "2026-12-10T05:07:37.502982+00:00"
 }
