@@ -1,7 +1,7 @@
 # Paper Bet Lab
 
 - Paper capital: 1400.00
-- Paper bankroll: 1324.56
+- Paper bankroll: 1320.36
 - Realized P&L: -51.32
 - ROI: -4.2%
 - Void fees: +0.11 (void stakes excluded from the ROI denominator)
@@ -17,7 +17,7 @@
 - Live net edge ratio of means: -5.8%
 - Live net edge median: -6.4%
 - Settled: 1217
-- Open: 23
+- Open: 27
 - Win rate: 38.8%
 - Brier: 0.214
 
@@ -28,9 +28,9 @@
 | nba_favorite (retired) | nba | nba | favorite | 35 | 0 | 35.00 | -1.91 | -5.5% | -4.7 pp (35) | -1.5 pp | -8.6% (35) | -9.3% | -4.9% | 0.202 |
 | nba_model (retired) | nba | nba | model | 45 | 0 | 44.00 | -7.80 | -17.7% | +3.5 pp (45) | +0.5 pp | +12.0% (45) | +4.1% | -2.9% | 0.235 |
 | nba_underdog | nba | nba | underdog | 243 | 5 | 243.00 | -25.16 | -10.4% | +0.4 pp (243) | -0.5 pp | -3.0% (243) | -3.8% | -6.5% | 0.205 |
-| soccer_favorite | soccer | multiple | favorite | 204 | 4 | 204.00 | -11.96 | -5.9% | -1.2 pp (203) | -0.5 pp | -5.7% (203) | -5.7% | -4.9% | 0.237 |
+| soccer_favorite | soccer | multiple | favorite | 204 | 6 | 204.00 | -11.96 | -5.9% | -1.2 pp (203) | -0.5 pp | -5.7% (203) | -5.7% | -4.9% | 0.237 |
 | soccer_model (retired) | soccer | multiple | model | 34 | 0 | 32.00 | +1.13 | +3.5% | +1.7 pp (34) | -0.5 pp | +9.0% (34) | +0.2% | -3.2% | 0.171 |
-| soccer_underdog | soccer | multiple | underdog | 205 | 4 | 205.00 | -2.96 | -1.4% | -0.4 pp (204) | -0.5 pp | -7.3% (204) | -7.1% | -8.1% | 0.179 |
+| soccer_underdog | soccer | multiple | underdog | 205 | 6 | 205.00 | -2.96 | -1.4% | -0.4 pp (204) | -0.5 pp | -7.3% (204) | -7.1% | -8.1% | 0.179 |
 | soccer_v2_model (retired) | soccer | multiple | model | 15 | 0 | 15.00 | -4.05 | -27.0% | -0.1 pp (15) | -0.5 pp | -7.0% (15) | -5.9% | -7.1% | 0.157 |
 | tennis_elo | tennis | multiple | model | 127 | 0 | 127.00 | +25.50 | +20.1% | -0.3 pp (127) | -0.5 pp | -4.6% (127) | -4.7% | -5.1% | 0.248 |
 | tennis_favorite (retired) | tennis | multiple | favorite | 35 | 0 | 35.00 | -3.55 | -10.2% | -0.7 pp (35) | -0.5 pp | -3.2% (35) | -3.2% | -3.6% | 0.235 |
