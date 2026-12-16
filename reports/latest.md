@@ -46,7 +46,7 @@ Net edge is CLV / entry price minus the entry fee. The per-bet mean of ratios is
 
 | Gate | n | Events | Mean (clustered) | Ratio of means | Median | CI95 | Status |
 |---|---:|---:|---:|---:|---:|---|---|
-| primary: underdog (live) | 721 | 721 | -5.7% | -5.8% | -6.7% | [-6.9%, -4.5%] | not fired |
+| primary: underdog (live) | 721 | 721 | -5.7% | -5.8% | -6.7% | [-6.9%, -4.5%] | FAILED |
 | control: favorite (live) | 223 | 223 | -5.6% | -5.6% | -4.9% | [-6.6%, -4.6%] | FIRED |
 | skill: model vs market (paired Brier) | 2539 | 987 | +0.0131 | - | +0.0073 | [+0.0080, +0.0182] | NO SKILL |
 | skill: nba (nba-elo-v1.0) | 700 | 350 | +0.0185 | - | +0.0108 | [+0.0093, +0.0276] | NO SKILL |

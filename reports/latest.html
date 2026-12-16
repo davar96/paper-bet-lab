@@ -39,17 +39,17 @@
 <main>
   <h1>Paper Bet Lab</h1>
   <div class="sub">
-    Generated 2026-12-16 16:14 UTC · models multi-sport · state 2026-12-16T05:07:53.956065+00:00 · paper only, no real money.
+    Generated 2026-12-16 16:49 UTC · models multi-sport · state 2026-12-16T05:07:53.956065+00:00 · paper only, no real money.
   </div>
 
 
   <div class="banner ok">
-    <strong>Cycle healthy</strong> — Last successful cycle 14 min ago.
+    <strong>Cycle healthy</strong> — Last successful cycle 4 min ago.
   </div>
 
 
   <div class="banner ok">
-    <strong>Models fresh</strong> — Oldest model state is 11.1 hours old.
+    <strong>Models fresh</strong> — Oldest model state is 11.7 hours old.
   </div>
 
 
@@ -163,8 +163,8 @@
   <div class="cards">
     <div class="card"><div class="label">Candidates</div><div class="value">1671</div><div class="muted">1209 with a stored close</div></div>
     <div class="card"><div class="label">Candidate close coverage</div><div class="value ">99%</div><div class="muted">gate needs 80%</div></div>
-    <div class="card"><div class="label">Candidate CLV price, Unibet to Unibet</div><div class="value neg">-0.03%</div><div class="muted">n=1209</div></div>
-    <div class="card"><div class="label">Candidate CLV price CI95 (event-clustered)</div><div class="value">[-0.41, +0.36]%</div></div>
+    <div class="card"><div class="label">Candidate CLV price, Unibet to Unibet</div><div class="value pos">+0.67%</div><div class="muted">n=1209</div></div>
+    <div class="card"><div class="label">Candidate CLV price CI95 (event-clustered)</div><div class="value">[+0.17, +1.16]%</div></div>
     <div class="card"><div class="label">Candidate CLV prob (descriptive)</div><div class="value">-1.73 pp</div><div class="muted">n=1209</div></div>
   </div>
   <p class="muted">Measured on every candidate with a stored Unibet close, not only on the bets that settled. <strong>CLV prob</strong> is not informative in this comparison either way: the entry fair price comes from Pinnacle while the close is de-vigged from Unibet, so it is not positive by construction and it cannot confirm or deny the gate. Only <strong>CLV price</strong> decides the gate.</p>
@@ -2679,14 +2679,14 @@
     <tbody>
 
       <tr>
-        <td>primary: underdog (live)<br><span class="muted">fires when CI95 lower bound > 0</span></td>
+        <td>primary: underdog (live)<br><span class="muted">fires when CI95 lower bound > 0; FAILED when CI95 upper bound < 0</span></td>
         <td>721</td>
         <td>721</td>
         <td class="neg">-5.7%</td>
         <td>-5.8%</td>
         <td>-6.7%</td>
         <td>[-6.9%, -4.5%]</td>
-        <td><span class="muted">not fired</span></td>
+        <td><span class="tag">FAILED</span></td>
       </tr>
 
       <tr>
