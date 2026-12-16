@@ -1628,3 +1628,79 @@ the coverage precondition, the scan set, and the credit budget are unchanged.
 `report()` was already on the registered orientation: 34 value closes, +7.49%
 CI [+2.69%, +12.30]; realised yield 40 settled (14W/26L) **+63.2%** CI
 [-13.0%, +139.4] - very wide, as a 40-bet sample must be. 417 credits remain.
+
+## Lab closed (2026-12-17)
+
+Both tracks are closed. No live money was ever used and the automation is
+unloaded. This section is the final state of the record.
+
+### Value-bet track — closed, not pursued
+
+The track was open and undecided at the last checkpoint. It is closed now by
+decision, not by a kill branch.
+
+- Coverage precondition: 1,209 matched / 1,227 eligible = **98.5%** (>= 80%).
+- Candidate-level `clv_price` (pre-registered orientation, event-clustered,
+  367 events): **+0.667%**, CI95 **[+0.174%, +1.159%]** -> straddles +1% ->
+  neither kill nor continue.
+- Value-selected subset: 30 matched rows, +6.90% CI [+2.07%, +11.74%]; the
+  report view has 34 closes, +7.49% CI [+2.69%, +12.30%].
+- Realised yield: 40 settled (14W / 26L), **+63.2%**, CI95 [-13.0%, +139.4%].
+
+Why close rather than wait:
+
+- The historical replay of the same rule (2026-11-11 amendment, 62,870
+  matches, 17 divisions, 2015-16 to 2026-27) is indistinguishable from zero and
+  its price CLV is negative in every measurable book. Unibet BE is a competent
+  book (measured Jupiler margin 1.11% per side), so there is no soft side to
+  exploit in 1X2.
+- The live value-selected result rests on n=30 and a yield CI that spans zero.
+  It is not evidence strong enough to overturn that prior.
+- Continuing costs Odds API credits and time for an edge whose prior is
+  already negative. The track is closed on that basis; no threshold is changed.
+
+The value-bet rules, margin table, and 21-day gate remain documented above for
+anyone who wants to re-open the track with a fresh, larger sample.
+
+### Kalshi lab — frozen 2026-12-16
+
+| | |
+|---|---:|
+| settled / open | 1,300 / 6 |
+| bankroll | 1,347.92 |
+| realized P&L | -45.81 |
+| ROI | -3.5% |
+| CLV (valid n=1,298, invalid 0) | -0.3 pp |
+| CLV CI95 (event-clustered, 823 events) | [-0.6, -0.2] pp |
+| net edge ratio of means / median | -5.4% / -6.2% |
+
+Gates: primary underdog **FAILED** (-5.7%, CI [-6.9%, -4.5%]); favorite
+control -5.6% (CI [-6.6%, -4.6%]); model skill **NO SKILL** (paired Brier
++0.0131, CI [+0.0080, +0.0182]).
+
+### What was tested and what it cost
+
+| route | evidence | verdict |
+|---|---|---|
+| Kalshi model sleeves (tennis, NBA, soccer, UFC) | 1,300 settled paper bets; CLV-CI and skill gate | no edge; frozen |
+| Seven predictive routes (football 1X2, totals, Asian handicap, lineup-aware player model, breadth divisions, tennis) | ~60k matches per route, walk-forward | falsified; closing price already contains the information |
+| Value betting soft book vs sharp (Unibet vs Pinnacle) | 62,870-match historical replay; 1,209 live candidate closes | historical replay ~zero; live undecided; closed |
+
+The Kalshi laboratory result: the underdog sleeve went from +9.4% (143 events,
+late October) to -5.7% (721 events). Both sides of the market lose the same
+~5.6%: the toll is fee plus spread, not the picks.
+
+### Final state of the machine
+
+- `data/PAUSE_BETTING` is set; the Kalshi scan is stopped.
+- The four launchd agents (`com.paperbetlab.cycle`, `.model`, `.dashboard`,
+  `.alert`) are unloaded and their plists removed from
+  `~/Library/LaunchAgents/`. The installer remains at
+  `scripts/install_launchd_automation.sh` if the lab is ever re-opened.
+- No processes are running. No further bets, scans, or API credits are spent.
+
+### What would re-open it
+
+Nothing in this record supports re-opening the same routes. A future attempt
+should start from a fresh pre-registration, a fresh holdout, and an expectation
+that the closing price is the benchmark, not the model.

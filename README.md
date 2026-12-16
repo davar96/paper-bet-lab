@@ -9,6 +9,43 @@ prices, settles from Kalshi results, and publishes CLV/ROI reports.
 **No real money. No betting account. No deposits.** The entire bankroll is
 simulated.
 
+## Status and results
+
+**Closed 2026-12-17. Paper-only research project; no durable edge found.**
+Automation is unloaded and the lab is no longer running. The full decision
+record is in [`PREREGISTRATION.md`](PREREGISTRATION.md).
+
+### What was run
+
+| track | scope | outcome |
+|---|---|---|
+| Kalshi prediction-market lab | 4 sports (tennis, NBA, soccer, UFC), 1,300 settled paper bets, 2026-10-21 to 2026-12-16 | **No edge. Frozen.** CLV -0.3 pp (CI95 [-0.6, -0.2]); net edge -5.4%; ROI -3.5%; P&L -€45.81 on €1,400. Underdog primary gate **FAILED** (-5.7%); favorite control -5.6%; model skill **NO SKILL**. |
+| Predictive models (football, tennis) | 7 routes, ~60k matches each, walk-forward | **All falsified.** The closing price already contains the information; the book charges 2.2-4.1% per side. |
+| Value betting (Unibet vs Pinnacle) | 62,870-match historical replay; 1,209 live candidate closes | **Closed undecided.** Historical replay ~zero with negative CLV in every book. Live candidate CLV +0.667% (CI95 [+0.174%, +1.159%]), straddling the +1% bar; value-selected +6.90% on n=30. |
+
+### Conclusion
+
+Every route tested ran into the same wall: the closing price is the best
+available probability estimate, and the fee plus spread (or the bookmaker's
+margin) is the toll. On Kalshi, both favorites and underdogs lost the same
+~5.6% — the picks were not the problem. The one promising live signal (value
+betting) rests on a 30-bet sample against a negative historical prior and is
+not actionable for a retail participant without time, capital, and accounts
+that soft books close once they win.
+
+### How it is left
+
+- `data/PAUSE_BETTING` is set; the Kalshi scan is stopped.
+- The launchd agents (`com.paperbetlab.cycle`, `.model`, `.dashboard`, `.alert`)
+  are unloaded and their plists removed.
+- The repository is kept as a finished negative-result study: the ledger, the
+  pre-registration and every amendment, the value-bet dataset, tests, and the
+  final report in `reports/latest.md`. No further bets or API spend.
+- To re-open, see `scripts/install_launchd_automation.sh` and remove
+  `data/PAUSE_BETTING`. A fresh attempt should start with a fresh
+  pre-registration and holdout, expecting the closing price to be the
+  benchmark.
+
 ## Sports and models
 
 | Sport / league | Model | Historical data | Live home/away |
@@ -568,6 +605,10 @@ For phone access, use Tailscale or another private tunnel. Do not expose the
 dashboard to the public internet.
 
 ## Local autopilot
+
+**Not running.** The agents below are unloaded and their plists removed as of
+2026-12-17; the lab is closed. This section is kept so the setup is
+reproducible.
 
 The primary scheduler is **launchd**. GitHub Actions schedules are disabled;
 workflows remain available through manual `workflow_dispatch`.
