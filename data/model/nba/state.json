@@ -5,9 +5,9 @@
     "Detroit Pistons": 1602.6718910704708,
     "Atlanta Hawks": 1582.7313035534594,
     "Chicago Bulls": 1413.0751050167771,
-    "Cleveland Cavaliers": 1467.4528517176398,
+    "Cleveland Cavaliers": 1459.864786787688,
     "Golden State Warriors": 1492.1625750729233,
-    "New Orleans Pelicans": 1355.5283620868854,
+    "New Orleans Pelicans": 1352.9919929501596,
     "Washington Wizards": 1325.260471953046,
     "Orlando Magic": 1567.4483467369348,
     "Boston Celtics": 1685.0027513236034,
@@ -24,22 +24,22 @@
     "New York Knicks": 1557.3479404212965,
     "Milwaukee Bucks": 1320.047984907038,
     "Oklahoma City Thunder": 1576.8947472125037,
-    "San Antonio Spurs": 1715.3411683847637,
+    "San Antonio Spurs": 1722.9292333147155,
     "Dallas Mavericks": 1483.8268000278301,
     "Phoenix Suns": 1468.064656555344,
     "Portland Trail Blazers": 1553.1802439314129,
     "LA Clippers": 1403.8228109677862,
     "Sacramento Kings": 1265.7860163857617,
     "Minnesota Timberwolves": 1631.6811641685417,
-    "Los Angeles Lakers": 1651.5379602718333
+    "Los Angeles Lakers": 1654.0743294085592
   },
   "matches": {
     "Detroit Pistons": 900,
     "Atlanta Hawks": 901,
     "Chicago Bulls": 900,
-    "Cleveland Cavaliers": 900,
+    "Cleveland Cavaliers": 901,
     "Golden State Warriors": 900,
-    "New Orleans Pelicans": 908,
+    "New Orleans Pelicans": 909,
     "Washington Wizards": 907,
     "Orlando Magic": 904,
     "Boston Celtics": 908,
@@ -56,14 +56,14 @@
     "New York Knicks": 901,
     "Milwaukee Bucks": 909,
     "Oklahoma City Thunder": 905,
-    "San Antonio Spurs": 904,
+    "San Antonio Spurs": 905,
     "Dallas Mavericks": 908,
     "Phoenix Suns": 908,
     "Portland Trail Blazers": 909,
     "LA Clippers": 906,
     "Sacramento Kings": 906,
     "Minnesota Timberwolves": 901,
-    "Los Angeles Lakers": 905
+    "Los Angeles Lakers": 906
   },
-  "generated_at": "2026-12-15T05:07:36.789386+00:00"
+  "generated_at": "2026-12-16T05:07:49.408285+00:00"
 }
