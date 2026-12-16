@@ -11,6 +11,7 @@ from scipy.stats import poisson
 from sklearn.linear_model import PoissonRegressor
 
 from .config import AppContext
+from .football_data import _read_csv
 from .resolver import NameResolver
 from .soccer import DIVISIONS, SOCCER_ALIASES, _season_codes, download_soccer
 
@@ -25,15 +26,16 @@ def _numeric(frame: pd.DataFrame, column: str) -> pd.Series:
     return pd.to_numeric(frame[column], errors="coerce")
 
 
-def load_soccer_rich(ctx: AppContext) -> dict[str, pd.DataFrame]:
+def load_soccer_rich(
+    ctx: AppContext, leagues: list[str] | None = None
+) -> dict[str, pd.DataFrame]:
     """Load football-data CSVs with goals, xG and opening/closing 1X2 odds."""
     result: dict[str, pd.DataFrame] = {}
-    for league in ctx.config.data.soccer_leagues:
+    for league in ctx.config.data.soccer_leagues if leagues is None else leagues:
         frames: list[pd.DataFrame] = []
         for path in sorted((ctx.raw_dir / "football").glob(f"{league}_*.csv")):
-            try:
-                raw = pd.read_csv(path, encoding="utf-8-sig")
-            except Exception:  # noqa: BLE001
+            raw = _read_csv(path)
+            if raw is None:
                 continue
             if not {"HomeTeam", "AwayTeam", "FTHG", "FTAG"}.issubset(raw.columns):
                 continue

@@ -33,6 +33,27 @@ strategy:
   closing_window_minutes: 45
   min_minutes_to_start: 10
 
+# Kalshi's occurrence_datetime is post-event, so event start is derived as
+# close_time - duration. Closes are captured at several pre-event horizons;
+# the 6h point is the primary CLV measurement and is insensitive to a
+# +/-30 min start-time estimate.
+event_time:
+  durations_hours:
+    tennis: 3.0
+    nba: 2.9
+    soccer: 2.6
+    ufc: 1.0
+  closing_horizons_minutes: [1440, 360, 105]
+  primary_horizon_minutes: 360
+  validity_margin_minutes: 30
+
+execution:
+  mode: taker
+  taker_fee_rate: 0.07
+  maker_fee_rate: 0.0175
+  maker_adverse_selection_pp: 0.0
+  shadow_maker: true
+
 tennis:
   tours:
     - atp

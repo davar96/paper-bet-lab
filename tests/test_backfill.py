@@ -14,10 +14,11 @@ def candle(ts: int, bid: str, ask: str, price: str) -> dict:
     }
 
 
-def test_candle_price_uses_mid_and_falls_back_to_last() -> None:
+def test_candle_price_uses_two_sided_mid_only() -> None:
     assert candle_price(candle(1, "0.40", "0.44", "0.42")) == pytest.approx(0.42)
-    assert candle_price(candle(1, "0.00", "1.00", "0.42")) == 0.42
-    assert candle_price(candle(1, "0.00", "1.00", "0.00")) is None
+    # A 0/1 quote means the market has resolved; the last trade is not a close.
+    assert candle_price(candle(1, "0.00", "1.00", "0.42")) is None
+    assert candle_price(candle(1, "0.99", "1.00", "1.00")) is None
 
 
 def test_choose_candle_prefers_candle_before_target() -> None:

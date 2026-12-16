@@ -103,13 +103,16 @@ def _match_team(label: str, candidates: list[list[str]]) -> int | None:
     return best_index
 
 
-def _games(payload: dict[str, Any]) -> list[tuple[list[str], list[str]]]:
-    games: list[tuple[list[str], list[str]]] = []
+def _games(
+    payload: dict[str, Any],
+) -> list[tuple[list[str], list[str], datetime | None]]:
+    games: list[tuple[list[str], list[str], datetime | None]] = []
     for event in payload.get("events") or []:
         competitions = event.get("competitions") or []
         if not competitions:
             continue
-        competitors = competitions[0].get("competitors") or []
+        competition = competitions[0]
+        competitors = competition.get("competitors") or []
         home: list[str] = []
         away: list[str] = []
         for competitor in competitors:
@@ -121,15 +124,30 @@ def _games(payload: dict[str, Any]) -> list[tuple[list[str], list[str]]]:
             elif side == "away":
                 away = names
         if home and away:
-            games.append((home, away))
+            start = _parse_espn_time(
+                competition.get("date") or event.get("date")
+            )
+            games.append((home, away, start))
     return games
+
+
+def _parse_espn_time(value: object) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def _resolve_match(
     labels: list[str],
-    games: list[tuple[list[str], list[str]]],
-) -> HomeAway | None:
-    for home_names, away_names in games:
+    games: list[tuple[list[str], list[str], datetime | None]],
+) -> tuple[HomeAway, datetime | None] | None:
+    for home_names, away_names, start in games:
         indices: list[int] = []
         for label in labels:
             index = _match_team(label, [home_names, away_names])
@@ -140,7 +158,7 @@ def _resolve_match(
         if len(indices) != len(labels) or set(indices) != {0, 1}:
             continue
         by_side = {0: labels[indices.index(0)], 1: labels[indices.index(1)]}
-        return HomeAway(home=by_side[0], away=by_side[1])
+        return HomeAway(home=by_side[0], away=by_side[1]), start
     return None
 
 
@@ -149,7 +167,7 @@ def enrich_home_away(
     ctx: AppContext,
     timeout: float = 20.0,
 ) -> list[Event]:
-    cache: dict[tuple[str, str], list[tuple[list[str], list[str]]]] = {}
+    cache: dict[tuple[str, str], list[tuple[list[str], list[str], datetime | None]]] = {}
     enriched: list[Event] = []
     with httpx.Client(
         timeout=timeout,
@@ -180,7 +198,7 @@ def enrich_home_away(
             key = (path, date.isoformat())
             if key not in cache:
                 dates = [date + timedelta(days=offset) for offset in (-1, 0, 1)]
-                found: list[tuple[list[str], list[str]]] = []
+                found: list[tuple[list[str], list[str], datetime | None]] = []
                 for lookup in dates:
                     url = f"{ESPN_BASE}/{path}/scoreboard"
                     try:
@@ -197,12 +215,14 @@ def enrich_home_away(
             if resolved is None:
                 enriched.append(event)
                 continue
-            enriched.append(
-                replace(
-                    event,
-                    home_team=resolved.home,
-                    away_team=resolved.away,
-                    title=f"{resolved.home} vs {resolved.away}",
-                )
-            )
+            home_away, espn_start = resolved
+            changes: dict[str, Any] = {
+                "home_team": home_away.home,
+                "away_team": home_away.away,
+                "title": f"{home_away.home} vs {home_away.away}",
+            }
+            if espn_start is not None:
+                changes["start_time"] = espn_start
+                changes["start_source"] = "espn"
+            enriched.append(replace(event, **changes))
     return enriched

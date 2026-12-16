@@ -26,6 +26,18 @@ DIVISIONS = {
     "bundesliga": "D1",
     "seriea": "I1",
     "ligue1": "F1",
+    "eng_championship": "E1",
+    "eng_league_one": "E2",
+    "bundesliga2": "D2",
+    "ligue2": "F2",
+    "serie_b": "I2",
+    "segunda": "SP2",
+    "eredivisie": "N1",
+    "portugal": "P1",
+    "belgium": "B1",
+    "turkey": "T1",
+    "greece": "G1",
+    "scotland_prem": "SC0",
 }
 SOCCER_ALIASES = {
     "man united": "Man United",

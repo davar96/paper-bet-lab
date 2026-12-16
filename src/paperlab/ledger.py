@@ -75,6 +75,28 @@ MIGRATION_COLUMNS = {
     "away_team": "TEXT",
     "flags": "TEXT",
     "settlement_value": "REAL",
+    "event_start_time": "TEXT",
+    "event_start_source": "TEXT",
+    "occurrence_time": "TEXT",
+    "closing_price_24h": "REAL",
+    "closing_price_105m": "REAL",
+    "clv_valid": "INTEGER",
+    "clv_source": "TEXT",
+    "entry_bid": "REAL",
+    "entry_spread": "REAL",
+    "execution": "TEXT",
+}
+
+PREDICTION_MIGRATION_COLUMNS = {
+    "event_start_time": "TEXT",
+    "event_start_source": "TEXT",
+    "occurrence_time": "TEXT",
+    "closing_price_24h": "REAL",
+    "closing_price_105m": "REAL",
+    "clv_valid": "INTEGER",
+    "clv_source": "TEXT",
+    "entry_bid": "REAL",
+    "entry_spread": "REAL",
 }
 
 
@@ -96,6 +118,18 @@ def _parse_iso(value: str | None) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def _clv_valid_value(
+    closing_at: str | None,
+    event_start: str | None,
+    margin_minutes: int = 30,
+) -> int | None:
+    at = _parse_iso(closing_at)
+    start = _parse_iso(event_start)
+    if at is None or start is None:
+        return None
+    return 1 if at <= start - timedelta(minutes=margin_minutes) else 0
 
 
 def _legacy_sleeve(strategy: str | None, sport: str | None = None) -> str:
@@ -191,6 +225,15 @@ class Ledger:
             CREATE INDEX IF NOT EXISTS idx_predictions_market ON predictions(market_ticker);
             """
         )
+        prediction_columns = {
+            str(row["name"])
+            for row in self.conn.execute("PRAGMA table_info(predictions)").fetchall()
+        }
+        for name, column_type in PREDICTION_MIGRATION_COLUMNS.items():
+            if name not in prediction_columns:
+                self.conn.execute(
+                    f"ALTER TABLE predictions ADD COLUMN {name} {column_type}"
+                )
 
     def close(self) -> None:
         self.conn.close()
@@ -311,8 +354,10 @@ class Ledger:
                 INSERT OR IGNORE INTO predictions (
                     sport, league, event_ticker, market_ticker, title, outcome,
                     start_time, model_version, sleeve, model_prob, fair_prob,
-                    edge, entry_price, status, flags, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+                    edge, entry_price, status, flags, created_at,
+                    event_start_time, event_start_source, occurrence_time,
+                    entry_bid, entry_spread
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     event.sport,
@@ -332,6 +377,11 @@ class Ledger:
                     if market.volume < 500 or market.open_interest < 100
                     else "",
                     created,
+                    event.start_time.isoformat() if event.start_time else None,
+                    event.start_source,
+                    event.occurrence_time.isoformat() if event.occurrence_time else None,
+                    market.yes_bid,
+                    market.spread,
                 ),
             )
             written += int(cursor.rowcount > 0)
@@ -365,27 +415,30 @@ class Ledger:
     ) -> int:
         if market.status.lower() not in {"active", "open"} or market.result:
             return 0
-        price = None
-        if market.yes_bid in {0.0, 1.0} or market.yes_ask in {0.0, 1.0}:
-            price = market.last_price
-        else:
-            price = market.mid or market.last_price
-        if price is None or not (0.0 < price < 1.0):
+        price = self._quote_price(market)
+        if price is None:
             return 0
+        now = utc_now()
         rows = self.conn.execute(
-            "SELECT id, entry_price FROM predictions "
+            "SELECT id, entry_price, event_start_time, start_time FROM predictions "
             "WHERE market_ticker = ? AND status = 'open' AND closing_price IS NULL",
             (market_ticker,),
         ).fetchall()
-        now = utc_now().isoformat()
+        captured = 0
         for row in rows:
+            start = _parse_iso(row["event_start_time"] or row["start_time"])
+            if start is not None and now > start - timedelta(
+                minutes=self.ctx.config.event_time.validity_margin_minutes
+            ):
+                continue
             self.conn.execute(
-                "UPDATE predictions SET closing_price = ?, clv = ?, closing_at = ? "
-                "WHERE id = ?",
-                (price, price - float(row["entry_price"]), now, row["id"]),
+                "UPDATE predictions SET closing_price = ?, clv = ?, closing_at = ?, "
+                "clv_valid = 1, clv_source = 'live' WHERE id = ?",
+                (price, price - float(row["entry_price"]), now.isoformat(), row["id"]),
             )
+            captured += 1
         self.conn.commit()
-        return len(rows)
+        return captured
 
     def settle_predictions(self, market: Market) -> int:
         result = (market.result or "").lower()
@@ -414,7 +467,9 @@ class Ledger:
         ceiling = (now - timedelta(minutes=5)).isoformat()
         rows = self.conn.execute(
             """
-            SELECT market_ticker, MIN(start_time) AS start_time
+            SELECT market_ticker, MIN(start_time) AS start_time,
+                   MIN(event_start_time) AS event_start_time,
+                   MIN(sport) AS sport
             FROM predictions
             WHERE closing_price IS NULL
               AND start_time IS NOT NULL
@@ -433,7 +488,9 @@ class Ledger:
         ceiling = (now - timedelta(minutes=5)).isoformat()
         rows = self.conn.execute(
             """
-            SELECT market_ticker, MIN(start_time) AS start_time
+            SELECT market_ticker, MIN(start_time) AS start_time,
+                   MIN(event_start_time) AS event_start_time,
+                   MIN(sport) AS sport
             FROM bets
             WHERE closing_price IS NULL
               AND start_time IS NOT NULL
@@ -445,6 +502,61 @@ class Ledger:
             (floor, ceiling),
         ).fetchall()
         return [dict(row) for row in rows]
+
+    def apply_closes(
+        self,
+        market_ticker: str,
+        closes: dict[int, tuple[float, str]],
+        *,
+        event_start: str | None,
+        source: str,
+        primary_horizon: int = 360,
+        margin_minutes: int = 30,
+    ) -> int:
+        """Store closing prices captured at several pre-event horizons.
+
+        ``closes`` maps horizon-minutes to ``(price, captured_at_iso)``. The
+        primary horizon supplies ``closing_price``/``clv``; every stored point
+        is checked against the resolved event start so an in-play capture can
+        never pass as a closing line.
+        """
+        if not closes:
+            return 0
+        valid = {
+            horizon: _clv_valid_value(at, event_start, margin_minutes)
+            for horizon, (_, at) in closes.items()
+        }
+        primary = closes.get(primary_horizon)
+        primary_valid = valid.get(primary_horizon)
+        clause = " AND closing_price IS NULL" if primary is not None else ""
+
+        updates: list[tuple[str, list[Any]]] = []
+        for table in ("bets", "predictions"):
+            assignments = ["clv_source = ?", "event_start_time = COALESCE(event_start_time, ?)"]
+            params: list[Any] = [source, event_start]
+            if primary is not None:
+                price, at = primary
+                assignments += [
+                    "closing_price = ?",
+                    "clv = ? - entry_price",
+                    "closing_at = ?",
+                    "clv_valid = ?",
+                ]
+                params += [price, price, at, primary_valid]
+            for horizon, column in (
+                (1440, "closing_price_24h"),
+                (105, "closing_price_105m"),
+            ):
+                if horizon in closes:
+                    assignments.append(f"{column} = ?")
+                    params.append(closes[horizon][0])
+            updates.append((f"UPDATE {table} SET {', '.join(assignments)} WHERE market_ticker = ?{clause}", params + [market_ticker]))
+
+        total = 0
+        for statement, params in updates:
+            total += int(self.conn.execute(statement, params).rowcount)
+        self.conn.commit()
+        return total
 
     def backfill_closing(self, market_ticker: str, price: float, at: str | None) -> int:
         if not (0.0 < price < 1.0):
@@ -465,32 +577,39 @@ class Ledger:
 
     def clear_closing(self, market_ticker: str) -> int:
         bets = self.conn.execute(
-            "UPDATE bets SET closing_price = NULL, clv = NULL, closing_at = NULL "
+            "UPDATE bets SET closing_price = NULL, clv = NULL, closing_at = NULL, "
+            "clv_valid = NULL, closing_price_24h = NULL, closing_price_105m = NULL "
             "WHERE market_ticker = ?",
             (market_ticker,),
         ).rowcount
         predictions = self.conn.execute(
-            "UPDATE predictions SET closing_price = NULL, clv = NULL, closing_at = NULL "
+            "UPDATE predictions SET closing_price = NULL, clv = NULL, closing_at = NULL, "
+            "clv_valid = NULL, closing_price_24h = NULL, closing_price_105m = NULL "
             "WHERE market_ticker = ?",
             (market_ticker,),
         ).rowcount
         self.conn.commit()
         return int(bets + predictions)
 
-    def late_closes(self, grace_minutes: float = 0.5) -> list[dict[str, Any]]:
-        """Bets whose closing price was captured at or after the event start."""
+    def late_closes(self, grace_minutes: float = 30.0) -> list[dict[str, Any]]:
+        """Closes captured too late to be a pre-event line.
+
+        Uses ``event_start_time`` (the resolved kickoff), never the Kalshi
+        occurrence timestamp, which is post-event.
+        """
         rows = self.conn.execute(
-            "SELECT id, market_ticker, sleeve, sport, start_time, closing_at, "
-            "closing_price, clv FROM bets "
-            "WHERE closing_at IS NOT NULL AND start_time IS NOT NULL"
+            "SELECT id, market_ticker, sleeve, sport, event_start_time, start_time, "
+            "closing_at, closing_price, clv, clv_valid FROM bets "
+            "WHERE closing_at IS NOT NULL"
         ).fetchall()
         late: list[dict[str, Any]] = []
         for row in rows:
-            start = _parse_iso(row["start_time"])
+            start = _parse_iso(row["event_start_time"] or row["start_time"])
             at = _parse_iso(row["closing_at"])
             if start is None or at is None:
                 continue
-            if (at - start).total_seconds() / 60.0 >= -grace_minutes:
+            limit = start - timedelta(minutes=grace_minutes)
+            if at > limit:
                 late.append(dict(row))
         return late
 
@@ -566,8 +685,10 @@ class Ledger:
                 surface, start_time, market_ticker, player, side, entry_price,
                 entry_fee, fair_prob, model_prob, edge, ev, stake, status,
                 placed_at, model_version, sport, league, sleeve, rule, outcome,
-                home_team, away_team, flags
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                home_team, away_team, flags, event_start_time,
+                event_start_source, occurrence_time, entry_bid, entry_spread,
+                execution
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 pick.sleeve,
@@ -598,6 +719,12 @@ class Ledger:
                 pick.home_team,
                 pick.away_team,
                 pick.flags,
+                pick.event_start_time,
+                pick.event_start_source,
+                pick.occurrence_time,
+                pick.entry_bid,
+                pick.entry_spread,
+                pick.execution,
             ),
         )
         self.conn.commit()
@@ -637,24 +764,42 @@ class Ledger:
                 result.append(row)
         return result
 
+    @staticmethod
+    def _quote_price(market: Market) -> float | None:
+        """A two-sided quote, or None.
+
+        A 0/1 side means the market has resolved; falling back to
+        `last_price` there would record a post-hoc price as a closing line.
+        """
+        bid, ask = market.yes_bid, market.yes_ask
+        if bid is None or ask is None:
+            return None
+        if not (0.0 < bid < 1.0 and 0.0 < ask < 1.0):
+            return None
+        price = (bid + ask) / 2.0
+        return price if 0.0 < price < 1.0 else None
+
     def capture_closing(self, bet: sqlite3.Row, market: Market) -> bool:
         if market.status.lower() not in {"active", "open"} or market.result:
             return False
-        price = None
-        if market.yes_bid in {0.0, 1.0} or market.yes_ask in {0.0, 1.0}:
-            price = market.last_price
-        else:
-            price = market.mid or market.last_price
-        if price is None or not (0.0 < price < 1.0):
+        price = self._quote_price(market)
+        if price is None:
+            return False
+        now = utc_now()
+        start = _parse_iso(bet["event_start_time"] or bet["start_time"])
+        if start is not None and now > start - timedelta(
+            minutes=self.ctx.config.event_time.validity_margin_minutes
+        ):
             return False
         clv = price - float(bet["entry_price"])
         self.conn.execute(
             """
             UPDATE bets
-            SET closing_price = ?, clv = ?, closing_at = ?
+            SET closing_price = ?, clv = ?, closing_at = ?, clv_valid = 1,
+                clv_source = 'live'
             WHERE id = ?
             """,
-            (price, clv, utc_now().isoformat(), bet["id"]),
+            (price, clv, now.isoformat(), bet["id"]),
         )
         self.conn.commit()
         return True
@@ -701,6 +846,38 @@ class Ledger:
         )
         self.conn.commit()
         return True
+
+    def void_sleeves(self, sleeves: Iterable[str]) -> list[int]:
+        """Void every open bet on the named sleeves; returns the bet ids.
+
+        A retired sleeve can never be settled through the normal cycle, so its
+        open bets would otherwise sit in the open list forever. The stake comes
+        back and only the entry fee is lost, the same accounting as
+        :meth:`void_stale`.
+        """
+        names = sorted({str(sleeve) for sleeve in sleeves if sleeve})
+        if not names:
+            return []
+        placeholders = ",".join("?" for _ in names)
+        rows = self.conn.execute(
+            f"SELECT id, stake, entry_fee FROM bets "
+            f"WHERE status = 'open' AND sleeve IN ({placeholders})",
+            names,
+        ).fetchall()
+        if not rows:
+            return []
+        stamp = utc_now().isoformat()
+        self.conn.executemany(
+            """
+            UPDATE bets
+            SET status = 'settled', result = 'void', payout = stake,
+                profit = -coalesce(entry_fee, 0), settled_at = ?
+            WHERE id = ?
+            """,
+            [(stamp, row["id"]) for row in rows],
+        )
+        self.conn.commit()
+        return [int(row["id"]) for row in rows]
 
     def void_stale(self, older_than_days: int = 10) -> int:
         cutoff = utc_now() - timedelta(days=older_than_days)

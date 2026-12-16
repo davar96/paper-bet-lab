@@ -81,9 +81,18 @@ def download_tennisdata(
     ctx: AppContext,
     force: bool = False,
     max_age_hours: float = 12.0,
+    years: list[int] | None = None,
 ) -> list[Path]:
+    """Cache the tennis-data.co.uk workbook for each requested year and tour.
+
+    ``years`` defaults to ``ctx.config.data.tennisdata_years``; the config list
+    keeps its "results source for recent seasons" meaning, so backfills for the
+    odds archive pass an explicit range instead of widening it.
+    """
     target_dir = ctx.raw_dir / "tennisdata"
     target_dir.mkdir(parents=True, exist_ok=True)
+    if years is None:
+        years = ctx.config.data.tennisdata_years
     with httpx.Client(
         timeout=60.0,
         follow_redirects=True,
@@ -102,7 +111,7 @@ def download_tennisdata(
             return []
         links = _LINK_RE.findall(page.text)
         downloaded: list[Path] = []
-        for year in ctx.config.data.tennisdata_years:
+        for year in years:
             for tour in ctx.config.tennis.tours:
                 marker = f"/{year}w/" if tour == "wta" else f"/{year}/"
                 href = next(

@@ -10,6 +10,7 @@ import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from .config import AppContext
+from .eventtime import resolve_event_start
 
 
 class KalshiError(RuntimeError):
@@ -65,6 +66,7 @@ class Market:
     raw: dict[str, Any] = field(repr=False)
     close_time: datetime | None = None
     settlement_value: float | None = None
+    occurrence_time: datetime | None = None
 
     @property
     def mid(self) -> float | None:
@@ -92,6 +94,8 @@ class Event:
     league: str | None = None
     home_team: str | None = None
     away_team: str | None = None
+    occurrence_time: datetime | None = None
+    start_source: str | None = None
 
     @property
     def players(self) -> tuple[str, str]:
@@ -141,6 +145,13 @@ def _parse_market(raw: dict[str, Any], tour: str) -> Market:
         title = str(raw.get("title") or "")
         player = title.replace(" wins", "").strip()
 
+    # Kalshi's occurrence timestamp is post-event for sports markets; it is kept
+    # as `occurrence_time` and must never be treated as a start time.
+    occurrence = _utc(
+        raw.get("occurrence_datetime")
+        or raw.get("expected_expiration_time")
+        or raw.get("close_time")
+    )
     return Market(
         ticker=str(raw.get("ticker") or ""),
         event_ticker=str(raw.get("event_ticker") or ""),
@@ -157,11 +168,8 @@ def _parse_market(raw: dict[str, Any], tour: str) -> Market:
         or 0.0,
         status=str(raw.get("status") or ""),
         result=str(raw.get("result") or "").lower(),
-        start_time=_utc(
-            raw.get("occurrence_datetime")
-            or raw.get("expected_expiration_time")
-            or raw.get("close_time")
-        ),
+        start_time=occurrence,
+        occurrence_time=occurrence,
         rules_primary=str(raw.get("rules_primary") or ""),
         raw=raw,
         close_time=_utc(raw.get("close_time")),
@@ -254,6 +262,7 @@ def _events_from_markets(
     sport: str = "tennis",
     league: str | None = None,
     allow_draw: bool = False,
+    durations: dict[str, float] | None = None,
 ) -> list[Event]:
     grouped: dict[str, list[Market]] = {}
     for raw in raw_markets:
@@ -279,8 +288,17 @@ def _events_from_markets(
             for market in markets
         ):
             continue
-        start_times = [market.start_time for market in markets if market.start_time]
-        start_time = min(start_times) if start_times else None
+        occurrences = [
+            market.occurrence_time or market.start_time
+            for market in markets
+            if market.occurrence_time or market.start_time
+        ]
+        occurrence = min(occurrences) if occurrences else None
+        closes = [market.close_time for market in markets if market.close_time]
+        close_time = max(closes) if closes else None
+        start_time, start_source = resolve_event_start(
+            occurrence, close_time, sport, durations
+        )
         tournament = _parse_tournament(markets[0].rules_primary)
         ordered = tuple(sorted(markets, key=lambda item: item.player.lower()))
         events.append(
@@ -294,6 +312,8 @@ def _events_from_markets(
                 markets=ordered,
                 sport=sport,
                 league=league or tour,
+                occurrence_time=occurrence,
+                start_source=start_source,
             )
         )
     return events
@@ -338,6 +358,7 @@ def fetch_upcoming_events(
                     sport=sport,
                     league=league,
                     allow_draw=sport_config.draw_market,
+                    durations=ctx.config.event_time.durations_hours,
                 )
                 for event in parsed:
                     if event.start_time is None:

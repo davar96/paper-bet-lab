@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Mapping
@@ -11,6 +12,21 @@ from .surfaces import infer_surface
 
 
 FEE_RATE = 0.07
+
+
+def taker_fee_fraction(price: float, stake: float, rate: float = FEE_RATE) -> float:
+    """Kalshi taker fee as a fraction of stake, rounded up per order to the cent.
+
+    The published formula is ``ceil(rate * contracts * price * (1 - price))``.
+    At a 10c entry on a 1 EUR stake this is 7.0% of stake rather than the
+    unrounded 6.3%, which matters for cheap contracts.
+    """
+    if price <= 0 or stake <= 0:
+        return 0.0
+    contracts = stake / price
+    fee = rate * contracts * price * (1.0 - price)
+    return (math.ceil(fee * 100.0) / 100.0) / stake
+
 
 
 @dataclass(frozen=True)
@@ -42,6 +58,12 @@ class Pick:
     home_team: str | None = None
     away_team: str | None = None
     flags: str = ""
+    event_start_time: str | None = None
+    event_start_source: str | None = None
+    occurrence_time: str | None = None
+    entry_bid: float | None = None
+    entry_spread: float | None = None
+    execution: str = "taker"
 
 
 def sleeve_for(sport: str, rule: str) -> str:
@@ -92,6 +114,28 @@ def _limits(event: Event, config: Config) -> tuple[SportConfig | None, dict[str,
     return sport, values
 
 
+def entry_price_for(
+    market: Market, config: Config
+) -> tuple[float, float]:
+    """Entry price and its fee fraction for the configured execution mode.
+
+    A maker entry rests at the bid and pays the maker fee. That fill is assumed,
+    never observed: there is no queue or adverse-selection model here, so the
+    maker mode is a hypothesis arm. The default taker mode crosses the spread at
+    the ask.
+    """
+    if config.execution.mode == "maker":
+        bid = market.yes_bid
+        if bid is not None and 0.0 < bid < 1.0:
+            return float(bid), taker_fee_fraction(
+                float(bid), config.bankroll.stake, config.execution.maker_fee_rate
+            )
+    price = float(market.yes_ask or 0.0)
+    return price, taker_fee_fraction(
+        price, config.bankroll.stake, config.execution.taker_fee_rate
+    )
+
+
 def _passes_market_filters(
     market: Market,
     config: Config,
@@ -139,8 +183,9 @@ def _base_pick(
     strategy: str,
     sleeve: str | None = None,
 ) -> Pick:
-    entry_price = float(market.yes_ask or 0.0)
-    fee_fraction = FEE_RATE * (1.0 - entry_price)
+    entry_price, fee_fraction = entry_price_for(market, config)
+    stake = config.bankroll.stake
+    entry_bid = float(market.yes_bid) if market.yes_bid is not None else None
     return Pick(
         strategy=strategy,
         event_ticker=event.event_ticker,
@@ -154,12 +199,12 @@ def _base_pick(
         player=market.player,
         side="yes",
         entry_price=entry_price,
-        entry_fee=config.bankroll.stake * fee_fraction,
+        entry_fee=stake * fee_fraction,
         fair_prob=fair_prob,
         model_prob=model_prob,
         edge=edge,
         ev=ev,
-        stake=config.bankroll.stake,
+        stake=stake,
         model_version=model_version,
         sport=event.sport,
         league=event.league,
@@ -169,6 +214,14 @@ def _base_pick(
         home_team=event.home_team,
         away_team=event.away_team,
         flags=_event_flags(market),
+        event_start_time=event.start_time.isoformat() if event.start_time else None,
+        event_start_source=event.start_source,
+        occurrence_time=(
+            event.occurrence_time.isoformat() if event.occurrence_time else None
+        ),
+        entry_bid=entry_bid,
+        entry_spread=market.spread,
+        execution=config.execution.mode,
     )
 
 
@@ -195,8 +248,8 @@ def evaluate_model_event(
     _, limits = _limits(event, config)
     candidates: list[Pick] = []
     for market in event.markets:
-        entry_price = market.yes_ask
-        if entry_price is None or entry_price <= 0:
+        entry_price, fee_fraction = entry_price_for(market, config)
+        if entry_price <= 0:
             continue
         if not _passes_market_filters(market, config, entry_price, limits):
             continue
@@ -204,7 +257,6 @@ def evaluate_model_event(
         if not (0.0 < probability < 1.0):
             continue
         edge = probability - fair[market.player]
-        fee_fraction = FEE_RATE * (1.0 - entry_price)
         ev = _ev(probability, entry_price, fee_fraction)
         if edge < config.strategy.min_edge or ev < config.strategy.min_ev:
             continue
@@ -274,8 +326,8 @@ def build_rule_pick(
         else min(candidates, key=candidates.get)
     )
     market = next(item for item in event.markets if item.player == target)
-    entry_price = market.yes_ask
-    if entry_price is None or entry_price <= 0:
+    entry_price, _ = entry_price_for(market, config)
+    if entry_price <= 0:
         return None
     _, limits = _limits(event, config)
     if not _passes_market_filters(market, config, entry_price, limits):

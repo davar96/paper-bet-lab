@@ -294,6 +294,12 @@ def _market_metrics(frame: pd.DataFrame, probability: np.ndarray) -> dict[str, A
 
 
 def _market_roi(frame: pd.DataFrame, probability: np.ndarray) -> dict[str, Any] | None:
+    """ROI of the model's best value pick per match against real book prices.
+
+    Prices are decimal odds from a bookmaker, not Kalshi contracts, so a unit
+    stake is sized at the quoted price and the only cost is that price. No
+    exchange fee is applied.
+    """
     if "match_key" not in frame.columns:
         return None
     index_positions = {index: position for position, index in enumerate(frame.index)}
@@ -321,12 +327,12 @@ def _market_roi(frame: pd.DataFrame, probability: np.ndarray) -> dict[str, Any] 
         model_l = float(probability[index_positions[group.index[rows.index(loser_row)]]])
         edges = [(model_w - market_w, winner_row, winner_odds, 1), (model_l - market_l, loser_row, loser_odds, 0)]
         edge, row, entry_odds, won_value = max(edges, key=lambda item: item[0])
-        entry = 1.0 / entry_odds
-        fee = 0.07 * (1.0 - entry)
-        ev = probability[index_positions[group.index[rows.index(row)]]] * (1.0 / entry - 1.0) - (1.0 - probability[index_positions[group.index[rows.index(row)]]]) - fee
-        if edge >= 0.05 and ev >= 0.03 and 0.10 <= entry <= 0.90:
+        entry_prob = 1.0 / entry_odds
+        model_prob = probability[index_positions[group.index[rows.index(row)]]]
+        ev = model_prob * (entry_odds - 1.0) - (1.0 - model_prob)
+        if edge >= 0.05 and ev >= 0.03 and 0.10 <= entry_prob <= 0.90:
             won = bool(won_value)
-            picks.append((1.0 / entry if won else 0.0) - 1.0 - fee)
+            picks.append((entry_odds - 1.0) if won else -1.0)
     if not picks:
         return {"picks": 0, "roi": None}
     return {

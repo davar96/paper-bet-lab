@@ -34,6 +34,27 @@ class StrategyConfig(BaseModel):
     min_minutes_to_start: int = 10
 
 
+class EventTimeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    durations_hours: dict[str, float] = Field(default_factory=dict)
+    closing_horizons_minutes: list[int] = Field(
+        default_factory=lambda: [1440, 360, 105]
+    )
+    primary_horizon_minutes: int = 360
+    validity_margin_minutes: int = 30
+
+
+class ExecutionConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: str = "taker"
+    taker_fee_rate: float = 0.07
+    maker_fee_rate: float = 0.0175
+    maker_adverse_selection_pp: float = 0.0
+    shadow_maker: bool = True
+
+
 class TennisConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -86,6 +107,28 @@ class SleeveConfig(BaseModel):
     stop_below: float = 50.0
 
 
+def _default_odds_sport_keys() -> list[str]:
+    # Chosen by measured Unibet margin, not by reputation. Everything here sits at
+    # or below ~2.5% per side, which is where a qualifying edge can actually
+    # exist; anything above ~3% needs a 4%+ edge and has never produced a bet.
+    # Scanned once a day rather than twice so twelve competitions fit the credit
+    # budget. See PREREGISTRATION.md.
+    return [
+        "soccer_belgium_first_div",
+        "soccer_epl",
+        "soccer_germany_bundesliga",
+        "soccer_efl_champ",
+        "soccer_uefa_champs_league",
+        "soccer_uefa_europa_league",
+        "soccer_uefa_europa_conference_league",
+        "soccer_argentina_primera_division",
+        "soccer_france_ligue_two",
+        "soccer_brazil_campeonato",
+        "soccer_brazil_serie_b",
+        "soccer_sweden_allsvenskan",
+    ]
+
+
 class DataConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -104,6 +147,27 @@ class DataConfig(BaseModel):
     soccer_leagues: list[str] = Field(
         default_factory=lambda: ["epl", "laliga", "bundesliga", "seriea", "ligue1"]
     )
+    football_leagues: list[str] = Field(
+        default_factory=lambda: [
+            "epl",
+            "laliga",
+            "bundesliga",
+            "seriea",
+            "ligue1",
+            "eng_championship",
+            "eng_league_one",
+            "bundesliga2",
+            "ligue2",
+            "serie_b",
+            "segunda",
+            "eredivisie",
+            "portugal",
+            "belgium",
+            "turkey",
+            "greece",
+            "scotland_prem",
+        ]
+    )
     football_data_base_url: str = "https://www.football-data.co.uk/mmz4281"
     ufc_results_url: str = (
         "https://raw.githubusercontent.com/Greco1899/scrape_ufc_stats/"
@@ -119,6 +183,8 @@ class DataConfig(BaseModel):
     )
     ucl_start_year: int = 2015
     ucl_end_year: int = 2025
+    odds_sport_keys: list[str] = Field(default_factory=_default_odds_sport_keys)
+    valuebet_cushion: float = 0.01
 
 
 class ModelConfig(BaseModel):
@@ -144,6 +210,8 @@ class Config(BaseModel):
     model: ModelConfig
     sports: dict[str, SportConfig] = Field(default_factory=_default_sports)
     sleeves: SleeveConfig = Field(default_factory=SleeveConfig)
+    event_time: EventTimeConfig = Field(default_factory=EventTimeConfig)
+    execution: ExecutionConfig = Field(default_factory=ExecutionConfig)
 
     def rules_for(self, sport: str) -> list[str]:
         """Active rules for a sport, honouring a per-sport override."""
@@ -186,8 +254,34 @@ def project_root() -> Path:
     return Path(os.environ.get("PAPERLAB_ROOT", Path.cwd())).resolve()
 
 
+def load_dotenv(root: Path) -> None:
+    """Read ``<root>/.env`` into the environment without overriding exports.
+
+    The launchd agents run ``/bin/zsh -lc`` and therefore inherit nothing from
+    an interactive shell; a project ``.env`` gives the CLI and the automations
+    one place to find secrets such as ``THE_ODDS_API_KEY``.
+    """
+    path = root / ".env"
+    if not path.exists():
+        return
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        key, value = text.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def load_context(config_path: str | Path | None = None) -> AppContext:
     root = project_root()
+    load_dotenv(root)
     path = Path(config_path) if config_path else Path(
         os.environ.get("PAPERLAB_CONFIG", root / "config.yaml")
     )

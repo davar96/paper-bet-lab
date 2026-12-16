@@ -15,6 +15,10 @@ data/.git.lock/
 data/.alert.state
 data/*.db-wal
 data/*.db-shm
+data/*.db.bak-*
+data/football_live.db
+data/unibet_scan.db
+data/.*.stamp
 
 # Paper Bet Lab pause marker
 data/PAUSE_BETTING
