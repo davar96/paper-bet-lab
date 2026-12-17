@@ -668,7 +668,7 @@ If the key is ever removed, generate a new key and add it with:
 ```bash
 gh repo deploy-key add ~/.ssh/paperbetlab_deploy.pub \
   --title "paper-bet-lab local cron" --allow-write \
-  --repo user/paper-bet-lab
+  --repo <your-github-user>/paper-bet-lab
 ```
 
 ## GitHub Actions (manual fallback)

@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
-REPO="/Users/user/Dev/paper-bet-lab"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
 mkdir -p data/logs

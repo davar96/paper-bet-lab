@@ -1,8 +1,8 @@
 #!/bin/zsh
 set -u
 
-REPO="/Users/user/Dev/paper-bet-lab"
-export HOME="/Users/user"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+export HOME="${HOME:-$(cd ~ && pwd)}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export LANG="en_US.UTF-8"
 
